@@ -1,0 +1,103 @@
+name: release
+
+# Packages every target for a tag and attaches the files to the release:
+#   v* → GitHub release with si-windows.zip, si-macos.zip, si-linux.tar.gz,
+#        si-<version>-arm64.apk
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-latest
+            target: linux
+          - os: ubuntu-latest
+            target: android
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install nsh (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -Append -Encoding utf8 "$env:GITHUB_PATH"
+
+      - name: Install nsh (macOS and Linux)
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      - name: Package — Windows
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          nsh package . --target windows -o out
+          Compress-Archive -Path out\si -DestinationPath si-windows.zip
+
+      - name: Package — macOS
+        if: matrix.target == 'macos'
+        run: |
+          nsh package . --target macos -o out
+          ditto -c -k --sequesterRsrc --keepParent out/si.app si-macos.zip
+
+      - name: Package — Linux
+        if: matrix.target == 'linux'
+        run: |
+          nsh package . --target linux -o out
+          tar -czf si-linux.tar.gz -C out si
+
+      - name: Package — Android (arm64 only)
+        if: matrix.target == 'android'
+        run: |
+          nsh package . --target android --abi arm64-v8a -o out
+          version="${GITHUB_REF_NAME#v}"
+          [ "$version" = "$GITHUB_REF_NAME" ] && version="0.0.0"
+          cp out/si.apk "si-${version}-arm64.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: si-${{ matrix.target }}
+          path: |
+            si-windows.zip
+            si-macos.zip
+            si-linux.tar.gz
+            si-*-arm64.apk
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: assets/*
+          fail_on_unmatched_files: false

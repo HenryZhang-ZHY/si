@@ -11,6 +11,16 @@
   "homepage": "https://github.com/HenryZhang-ZHY/si",
   "keywords": ["nsh", "native-shell", "stock", "a-share", "dividend", "ta"],
   "type": "module",
+  "scripts": {
+    "dev": "nsh run .",
+    "test": "nsh test .",
+    "check": "nsh check",
+    "package:android": "nsh package . --target android --abi arm64-v8a",
+    "package:windows": "nsh package . --target windows",
+    "package:macos": "nsh package . --target macos",
+    "package:linux": "nsh package . --target linux",
+    "package:web": "nsh package . --target web"
+  },
   "dependencies": {
     "stock-sdk": "^2.4.7"
   }

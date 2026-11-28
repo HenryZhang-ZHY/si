@@ -14,8 +14,14 @@
 
 ## 安装
 
-Android：到 [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest) 下 APK（`arm64` 优先，老设备用 `universal`），
-或用 `adb install -r si-0.1.1-arm64.apk`。桌面 / Web：见下面的「跑起来」。
+| 想怎么用 | 怎么装 |
+| --- | --- |
+| 手机（Android 8+，arm64） | [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest) 下 `si-*-arm64.apk`，或 `adb install -r` |
+| 桌面 | Releases 里的 `si-windows.zip` / `si-macos.zip` / `si-linux.tar.gz` |
+| 浏览器 | https://henryzhang-zhy.github.io/si/ |
+| 从源码跑 | `npm install && nsh run .`（见「跑起来」） |
+
+文件清单和各自的系统要求见下面的「下载」。
 
 首次启动自带 `601288 农业银行`。
 
@@ -202,16 +208,19 @@ npx shadcn-nsh@latest diff                    # 看自己改过哪些
 > 组件里的行为（键盘、焦点、无障碍、返回手势）都来自 `nsh/base`，shadcn-nsh 只加外观，
 > 所以 `NavStack` 的返回、`Sidebar` 的 ⌘/Ctrl+B 都是平台原生的，不用自己写。
 
-## Android 安装包
+## 下载
 
-每个版本都打在 [Releases](https://github.com/HenryZhang-ZHY/si/releases) 上：
+每个版本都在 [Releases](https://github.com/HenryZhang-ZHY/si/releases) 上：
 
-| 文件 | 大小 | 说明 |
+| 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| `si-0.1.1-arm64.apk` | 50.9 MB | 现代手机（arm64）用这个 |
-| `si-0.1.1-universal.apk` | 85.4 MB | arm64 + armeabi-v7a，老设备也能装 |
+| Android | `si-0.1.1-arm64.apk`（50.9 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
+| Windows | `si-windows.zip`（约 15 MB） | 解压后运行 `si\si.exe`，Windows 10 1809+ |
+| macOS | `si-macos.zip` | 解压得到 `si.app`，需要 macOS 14+；ad-hoc 签名，首次打开要右键「打开」或 `xattr -dr com.apple.quarantine si.app` |
+| Linux | `si-linux.tar.gz` | 解压后运行 `si/si`，需要 GTK 4.14+（Ubuntu 24.04 及以上） |
+| Web | https://henryzhang-zhy.github.io/si/ | 浏览器直接开（Safari 16.4+ / Chrome 97+ / Firefox 108+） |
 
-装到手机：
+Android 装到手机：
 
 ```bash
 # USB 连着、开了 USB 调试
@@ -220,18 +229,37 @@ adb install -r si-0.1.1-arm64.apk
 
 或者把 apk 传到手机（微信 / 网盘 / 数据线），点开安装，第一次要允许「安装未知应用」。
 包名 `dev.si.madivergence`，用 debug key 签名（侧载够用；上架要自己生成 keystore）。
-需要 Android 8（API 26）以上。
 
-自己重打：
+自己重打（每个桌面目标只能在其自己的系统上打；Windows 版要在 Windows 上打，macOS 版要在 macOS 上打）：
 
 ```bash
-nsh package . --target android                 # arm64 + armeabi-v7a，输出 .nsh/out/
-nsh package . --target android --abi arm64-v8a # 只打 arm64，体积减半
-nsh package . --target android --run           # 打完直接装到连着的设备并启动
+npm run package:android     # = nsh package . --target android --abi arm64-v8a
+npm run package:windows     # 或 package:macos / package:linux / package:web
+nsh package . --target android --run   # 打完直接装到连着的设备并启动
 ```
 
-> 上面两个包都没装 NDK，用的是 NSH 预制的运行时（带全部原生能力），所以体积偏大。
+`nsh package` 输出的 `.nsh/out/`（或 `-o` 指定的目录）里：
+Windows 是 `si\` + `si.zip`（装了 Inno Setup 还会给 `si-setup.exe`），macOS 是 `si.app`，Linux 是 `si/` + `si.tar.gz`。
+
+> Android 包没装 NDK，用的是 NSH 预制的运行时（带全部原生能力），所以 50 MB 偏大。
 > `sdkmanager "ndk;<version>"` 装好 NDK 后，`nsh package` 会按 app 实际用到的能力裁剪运行时，包会小很多。
+
+## Web 版与 GitHub Pages
+
+仓库里有两个 workflow：
+
+- **[pages.yml](.github/workflows/pages.yml)**：push 到 `main` 就打 web 包并发到 GitHub Pages（https://henryzhang-zhy.github.io/si/）。
+- **[release.yml](.github/workflows/release.yml)**：推一个 `v*` tag，在 windows-latest / macos-latest / ubuntu-latest 上分别打 Windows、macOS、Linux，外加 Android（arm64），一起挂到这个 tag 的 release 上。
+
+本机打 web 包看效果：
+
+```bash
+npm run package:web            # 输出 dist/web/si
+npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-src 'self' 'wasm-unsafe-eval'
+```
+
+> Web 版的行情走浏览器那侧的 JSONP（stock-sdk 自带），所以和原生一样能取到数据，不需要后端代理。
+> 存储用浏览器 `localStorage`，按 app id 加前缀（`dev.si.madivergence`），同源的其他应用/页面互不影响。
 
 ![手机首页](docs/shots/android-home.png)
 
@@ -296,6 +324,33 @@ const model = buildChartModel(bars, [analyzeMa(bars, 3)], 120);
 model.arms[0];   // { low: 9.8, from: 3, to: 4, confirmed: true } —— 就是那条虚线
 ```
 
+## 本地存储
+
+没有后端。收藏、红利清单、MA 天数、「回到 MA 上方作废」开关，全部存在 **NSH 自带的 key-value 存储**里
+（`nsh/storage`），API 就是 `Storage.getItem / setItem / removeItem`，值只能是字符串，单应用上限 5 MB：
+
+| 平台 | 存储在哪 |
+| --- | --- |
+| Windows | `%APPDATA%\dev.si.madivergence\storage.json` |
+| macOS | `~/Library/Application Support/dev.si.madivergence/storage.json` |
+| Linux | `$XDG_DATA_HOME/dev.si.madivergence/storage.json`（默认 `~/.local/share/...`） |
+| Android | 应用私有目录（`filesDir`）下的 `storage.json` |
+| Web | 浏览器 `localStorage` |
+
+桌面 / 移动端是引擎的 `FileStorage`：所有键值存成一个 JSON 对象，改动后整份重写（先写临时文件再原子替换），
+所以写崩了只会留旧版或新版，不会留半份。Web 是 `localStorage`，键名前缀是 app id，所以同一个域下多个应用互不干扰。
+
+用到的键：
+
+| 键 | 内容 |
+| --- | --- |
+| `ma.favorites.v1` | 自选列表 `[{ code, name }]` |
+| `ma.dividend.v1` | 红利股清单 |
+| `ma.periods.v1` | 均线天数 `[10, 20, 50, 200]` |
+| `ma.cancelReclaim.v1` | 「回到 MA 上方作废」开关 |
+| `ma.homeTab.v1` | 上次停在「自选」还是「红利买点」 |
+
+行情数据**不落盘**：只在内存里缓存，每次启动重新拉。所以没有数据库、没有迁移、没有同步。
 ## 数据来源与两个坑
 
 - 日线：`sdk.kline.cn(code, { period: "daily", adjust: "qfq" })`，默认前复权；失败重试一次。
