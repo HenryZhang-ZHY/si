@@ -1,0 +1,12 @@
+# Native Shell output
+.nsh/
+target/
+
+# npm
+node_modules/
+
+# built installers (the releases carry them)
+dist/
+
+# local scratch
+.scratch/

@@ -1,0 +1,32 @@
+# Notice
+
+`si` is MIT licensed (see [LICENSE](LICENSE)). It is built on, and copies code
+from, the projects below. Their notices are kept here.
+
+## shadcn-nsh
+
+`components/ui/*`, `lib/ui/*`, `themes/*`, `theme.json` and `DESIGN.md` are
+copied into this app with the `shadcn-nsh` CLI (`npx shadcn-nsh@latest init` /
+`add`). From then on they belong to this app, as the shadcn model says; the
+origin is:
+
+- shadcn-nsh — MIT License — https://github.com/aningdev/shadcn-nsh
+- Its look is adapted from `nsh-gallery-ui`, Apache License 2.0.
+- Its built-in UI icons are derived from Lucide (ISC License; parts from
+  Feather, MIT License).
+
+## stock-sdk
+
+Market data comes from [stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+(ISC License), installed from npm. It is used as a dependency, unmodified.
+
+## Native Shell
+
+The app runs on [Native Shell](https://nsh.dev) (the `nsh` CLI and runtime),
+which is installed separately and is not distributed with this repository.
+
+## Data
+
+Quotes and bars are fetched from public endpoints of Tencent Finance and
+Eastmoney through stock-sdk. They are delayed, for research only, and are not
+investment advice.

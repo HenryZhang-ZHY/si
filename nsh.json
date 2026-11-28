@@ -1,0 +1,24 @@
+{
+  "name": "si",
+  "id": "dev.si.madivergence",
+  "version": "0.1.1",
+  "build": 2,
+  "nsh": ">=0.7, <0.8",
+  "icon": "icon.png",
+  "appearance": "light",
+  "timeZones": ["Asia/Shanghai"],
+  "statusBar": {
+    "foreground": "dark"
+  },
+  "android": {
+    "launchScreen": {
+      "background": "#f5f6f8"
+    }
+  },
+  "theme": "./theme.json",
+  "resolve": {
+    "alias": {
+      "@": "./"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "si",
+  "version": "0.1.1",
+  "private": true,
+  "description": "si — 红利股季线买点 + 均线背离盯盘工具（Native Shell + stock-sdk + shadcn-nsh）",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HenryZhang-ZHY/si.git"
+  },
+  "homepage": "https://github.com/HenryZhang-ZHY/si",
+  "keywords": ["nsh", "native-shell", "stock", "a-share", "dividend", "ta"],
+  "type": "module",
+  "dependencies": {
+    "stock-sdk": "^2.4.7"
+  }
+}
