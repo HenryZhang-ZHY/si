@@ -50,6 +50,11 @@ jobs:
 
       - run: npm ci
 
+      - name: Android SDK packages
+        if: matrix.target == 'android'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
+
       - name: Package — Windows
         if: matrix.target == 'windows'
         shell: pwsh
@@ -89,7 +94,7 @@ jobs:
 
   publish:
     needs: package
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') && !cancelled()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

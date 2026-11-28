@@ -214,7 +214,7 @@ npx shadcn-nsh@latest diff                    # 看自己改过哪些
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `si-0.1.1-arm64.apk`（50.9 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
+| Android | `si-*-arm64.apk`（约 51 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
 | Windows | `si-windows.zip`（约 15 MB） | 解压后运行 `si\si.exe`，Windows 10 1809+ |
 | macOS | `si-macos.zip` | 解压得到 `si.app`，需要 macOS 14+；ad-hoc 签名，首次打开要右键「打开」或 `xattr -dr com.apple.quarantine si.app` |
 | Linux | `si-linux.tar.gz` | 解压后运行 `si/si`，需要 GTK 4.14+（Ubuntu 24.04 及以上） |
@@ -224,7 +224,7 @@ Android 装到手机：
 
 ```bash
 # USB 连着、开了 USB 调试
-adb install -r si-0.1.1-arm64.apk
+adb install -r si-0.1.2-arm64.apk
 ```
 
 或者把 apk 传到手机（微信 / 网盘 / 数据线），点开安装，第一次要允许「安装未知应用」。
