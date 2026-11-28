@@ -146,11 +146,11 @@ MA 窗口不足时不出结论。
 
 ## 跑起来
 
+需要两样东西：[nsh](https://nsh.dev/docs/installation)（编译器 + 运行时）和 Node.js（只为装 stock-sdk）。
+
 ```bash
-# 依赖：nsh（https://nsh.dev/docs/installation）+ Node.js（装 stock-sdk 和 shadcn-nsh 的 CLI）
-npm install
-npx shadcn-nsh@latest init --theme shadcn     # 已执行过，别人 clone 后跑一次即可
-npx shadcn-nsh@latest add sidebar nav-stack card empty item button input badge separator skeleton
+git clone https://github.com/HenryZhang-ZHY/si.git && cd si
+npm install          # stock-sdk（shadcn-nsh 的组件已经在仓库里，不用再跑 CLI）
 
 nsh run .            # 本机桌面窗口（Windows / macOS / Linux），改代码热更新
 nsh run . --target android   # 装到手机 / 模拟器上开发调试
