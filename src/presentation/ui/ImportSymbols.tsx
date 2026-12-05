@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { colors } from "@/lib/ui/theme";
 import type { ImportReport } from "../../application/import";
-import { parseSymbolList } from "../../domain/symbol-code";
+import { extractSymbolCodes } from "../../domain/symbol-code";
 import type { ImportProgress } from "../state/store";
 
 /**
@@ -22,7 +22,7 @@ export function ImportSymbols(props: {
   const progress = signal<ImportProgress | null>(null);
   const report = signal<ImportReport | null>(null);
 
-  const codes = () => parseSymbolList(draft());
+  const codes = () => extractSymbolCodes(draft());
   const ready = () => !busy() && codes().length > 0;
 
   async function submit() {
@@ -66,10 +66,10 @@ export function ImportSymbols(props: {
         value={draft()}
         onChange={(event) => draft.set(event.value)}
         onSubmit={() => void submit()}
-        placeholder={props.placeholder ?? "一行一个代码，例如\n600036\n601398\n600900"}
+        placeholder={props.placeholder ?? "整段粘进来就行，能认出 6 位代码：\n\n- 银行\n\t- 601939 建设银行\n\t- 601398 工商银行"}
         multiline
         grow={4}
-        maxLength={600}
+        maxLength={6000}
         keyboardType="numbers-and-punctuation"
       />
 
@@ -79,7 +79,9 @@ export function ImportSymbols(props: {
             ? `正在导入 ${progress()!.done}/${progress()!.total}…`
             : codes().length > 0
               ? `识别到 ${codes().length} 个代码`
-              : "粘贴或输入代码"}
+              : draft() !== ""
+                ? "没找到 6 位股票代码"
+                : "代码、列表、表格都能直接粘"}
         </Text>
         <View class="flex-1" />
         <Button onPress={() => void submit()} busy={busy()} disabled={!ready()}>

@@ -13,7 +13,7 @@ import type {
 import { onlyNewCodes, runPool, type ImportReport } from "../../application/import";
 import { resolveDividendState, resolveName, resolveSymbolState } from "../../application/resolve";
 import { DEFAULT_MA_PERIODS, normalisePeriods, withPeriod, withoutPeriod } from "../../domain/ma-periods";
-import { parseSymbolCode, parseSymbolList } from "../../domain/symbol-code";
+import { extractSymbolCodes, parseSymbolCode } from "../../domain/symbol-code";
 import { services, settingsStore } from "../../app/container";
 
 /**
@@ -269,7 +269,7 @@ export async function importFavorites(
   text: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportReport> {
-  const codes = parseSymbolList(text);
+  const codes = extractSymbolCodes(text);
   const fresh = onlyNewCodes(
     codes,
     favorites().map((item) => item.code),
@@ -307,7 +307,7 @@ export async function importDividends(
   text: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportReport> {
-  const codes = parseSymbolList(text);
+  const codes = extractSymbolCodes(text);
   const fresh = onlyNewCodes(
     codes,
     dividendList().map((item) => item.code),

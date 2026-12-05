@@ -28,18 +28,20 @@ export function looksNumeric(code: SymbolCode): boolean {
 }
 
 /**
- * 一段文本里的所有代码：一行一个也行，逗号、空格、分号、顿号、换行都算分隔。
- * 去掉空段和重复，保留用户输入的顺序。
+ * 从一段随便什么样的文本里抠出股票代码。
+ *
+ * 只认 6 位数字：把 markdown 列表、表格、聊天记录整段粘进来都行，
+ * 带名字、带分组、带 `sh`/`.SH` 前缀后缀都可以，别的字一律忽略。
+ * 重复的只留第一次出现的位置，顺序按文本里的先后。
  */
-export function parseSymbolList(text: string): string[] {
+export function extractSymbolCodes(text: string): string[] {
   const seen = new Set<string>();
   const codes: string[] = [];
-  for (const piece of text.split(/[\s,，;；、/|]+/)) {
-    const code = parseSymbolCode(piece);
-    if (code === null) continue;
-    if (seen.has(code.value)) continue;
-    seen.add(code.value);
-    codes.push(code.value);
+  for (const run of text.match(/\d+/g) ?? []) {
+    if (run.length !== 6) continue;
+    if (seen.has(run)) continue;
+    seen.add(run);
+    codes.push(run);
   }
   return codes;
 }
