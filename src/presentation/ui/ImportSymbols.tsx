@@ -70,7 +70,11 @@ export function ImportSymbols(props: {
         multiline
         grow={4}
         maxLength={6000}
-        keyboardType="numbers-and-punctuation"
+        // 不设 keyboardType：安卓上数字键盘（numbers-and-punctuation）会过滤掉非数字字符，
+        // 粘一整段 markdown 进去只剩一串数字。这里要的就是随便什么文本。
+        keyboardType="default"
+        autoCapitalize="none"
+        autoCorrect={false}
       />
 
       <View class="flex-row items-center gap-2">
