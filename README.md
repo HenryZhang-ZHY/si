@@ -239,7 +239,7 @@ Android 装到手机：
 
 ```bash
 # USB 连着、开了 USB 调试
-adb install -r si-0.2.0-arm64.apk
+adb install -r si-0.3.0-arm64.apk
 ```
 
 或者把 apk 传到手机（微信 / 网盘 / 数据线），点开安装，第一次要允许「安装未知应用」。
