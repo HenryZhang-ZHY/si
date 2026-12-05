@@ -10,3 +10,6 @@ dist/
 
 # local scratch
 .scratch/
+
+# artideck design artifacts (local scratch)
+.artideck/

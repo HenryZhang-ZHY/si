@@ -1,182 +1,32 @@
-import { computed, effect, mount, safeArea, Scroll, Text, View, windowSize } from "nsh";
+import { computed, effect, mount, safeArea, signal, View, windowSize } from "nsh";
 import { Window } from "nsh/desktop";
-import { createNavStack, NavPage, NavStack, type NavStackState } from "@/components/ui/nav-stack";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
-import { CircleX, Icon } from "@/lib/ui/icons";
+import { createNavStack } from "@/components/ui/nav-stack";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { colors } from "@/lib/ui/theme";
-import { favorites, homeTab, hydrate, removeFavorite, setHomeTab, snapshots, type Favorite, type Route } from "./src/lib/store";
-import { HomeScreen } from "./src/screens/HomeScreen";
-import { SymbolPage } from "./src/screens/SymbolPage";
-import { AddSymbol } from "./src/ui/AddSymbol";
+import { addDividend, addFavorite, homeTab, hydrate } from "./src/presentation/state/store";
+import type { Route } from "./src/presentation/state/route";
+import { DesktopShell } from "./src/presentation/shells/desktop-shell";
+import { MobileShell } from "./src/presentation/shells/mobile-shell";
+import { AddSymbol } from "./src/presentation/ui/AddSymbol";
 
-/** The name a page's header shows. */
-function titleOf(route: Route): string {
-  if (route.name === "home") return "si";
-  return snapshots()[route.code]?.name ?? route.code;
-}
-
-/** A symbol page's code, empty for the home screen. */
-function codeOf(route: () => Route): string {
-  const current = route();
-  return current.name === "symbol" ? current.code : "";
-}
-
-/** The desktop shell: the favourites column beside the page it drives. */
-function DesktopShell(props: { route: () => Route; compact: () => boolean; onOpen: (code: string) => void; onHome: () => void }) {
-  return (
-    <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={props.route().name === "home" && homeTab() === "watch"}
-                onPress={() => {
-                  setHomeTab("watch");
-                  props.onHome();
-                }}
-              >
-                自选
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={props.route().name === "home" && homeTab() === "dividend"}
-                onPress={() => {
-                  setHomeTab("dividend");
-                  props.onHome();
-                }}
-              >
-                红利买点
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>{`收藏 · ${favorites().length}`}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <Each of={favorites()} key={(favorite: Favorite) => favorite.code}>
-                  {(favorite: () => Favorite) => (
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        isActive={props.route().name === "symbol" && codeOf(props.route) === favorite().code}
-                        onPress={() => props.onOpen(favorite().code)}
-                        tooltip={favorite().name}
-                      >
-                        {favorite().name}
-                      </SidebarMenuButton>
-                      <SidebarMenuAction
-                        accessibilityLabel={`取消收藏 ${favorite().name}`}
-                        onPress={() => removeFavorite(favorite().code)}
-                      >
-                        <Icon icon={CircleX} size={14} tint={colors.mutedForeground} />
-                      </SidebarMenuAction>
-                    </SidebarMenuItem>
-                  )}
-                </Each>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-
-        <SidebarFooter>
-          <AddSymbol onAdded={props.onOpen} label="收藏" placeholder="添加代码" stack />
-        </SidebarFooter>
-      </Sidebar>
-
-      <SidebarInset>
-        <View class="flex-row items-center gap-2" style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 10 }}>
-          <SidebarTrigger />
-          <Text class="text-sm text-muted-foreground">{props.route().name === "home" ? (homeTab() === "dividend" ? "红利买点" : "自选") : titleOf(props.route())}</Text>
-        </View>
-        <Scroll class="flex-1">
-          <View
-            style={{
-              width: "100%",
-              paddingLeft: 20,
-              paddingRight: 20,
-              paddingTop: 8,
-              paddingBottom: 24,
-            }}
-          >
-            <If
-              when={props.route().name === "home"}
-              else={<SymbolPage code={() => codeOf(props.route)} compact={props.compact} />}
-            >
-              <HomeScreen compact={props.compact} onOpen={props.onOpen} />
-            </If>
-          </View>
-        </Scroll>
-      </SidebarInset>
-    </SidebarProvider>
-  );
-}
-
-/** The phone shell: the list is the root page and a symbol is pushed on top of it. */
-function MobileShell(props: { nav: NavStackState<Route>; compact: () => boolean; onOpen: (code: string) => void }) {
-  return (
-    <NavStack state={props.nav}>
-      {(page) => (
-        <NavPage title={titleOf(page)} headerStyle={undefined}>
-          <Scroll class="flex-1">
-            <View
-              style={{
-                width: "100%",
-                paddingLeft: 12,
-                paddingRight: 12,
-                paddingTop: 12,
-                paddingBottom: safeArea().bottom + 16,
-              }}
-            >
-              <If
-                when={page.name === "home"}
-                else={
-                  <SymbolPage
-                    code={() => (page.name === "symbol" ? page.code : "")}
-                    compact={props.compact}
-                  />
-                }
-              >
-                <HomeScreen compact={props.compact} onOpen={props.onOpen} />
-              </If>
-            </View>
-          </Scroll>
-        </NavPage>
-      )}
-    </NavStack>
-  );
-}
-
-/** The app: a favourites list on the home screen, one symbol's analysis behind it. */
+/**
+ * 组合根：一份状态，两个形态。
+ *
+ * 手机用底部标签栏 + `NavStack`，桌面用侧栏 + 一栏内容；两边读同一份信号，所以
+ * 拖窄拖宽不会丢东西。
+ */
 function App() {
   const compact = computed(() => windowSize().width < 760);
   const nav = createNavStack<Route>([{ name: "home" }]);
+  const addOpen = signal(false);
   const route = computed<Route>(() => {
     const routes = nav.routes();
-    return routes.length === 0 ? { name: "home" } : routes[routes.length - 1];
+    return routes.length === 0 ? { name: "home" } : routes[routes.length - 1]!;
   });
 
   void hydrate();
 
-  // A window narrowed while a symbol was open: give the phone shell a list to go back to.
+  // 窄窗里从个股回到列表时，保证栈里有一个列表页可以退。
   effect(() => {
     if (!compact()) return;
     const routes = nav.routes();
@@ -190,6 +40,7 @@ function App() {
     if (compact()) nav.push({ name: "symbol", code });
     else nav.setRoutes([{ name: "symbol", code }]);
   }
+
   function goHome() {
     if (compact()) nav.popToRoot();
     else nav.setRoutes([{ name: "home" }]);
@@ -200,11 +51,45 @@ function App() {
       <View class="flex-1" style={{ backgroundColor: colors.background }}>
         <If
           when={compact()}
-          else={<DesktopShell route={route} compact={compact} onOpen={open} onHome={goHome} />}
+          else={
+            <DesktopShell
+              route={route}
+              compact={compact}
+              onOpen={open}
+              onHome={goHome}
+              onAdd={() => addOpen.set(true)}
+            />
+          }
         >
-          <MobileShell nav={nav} compact={compact} onOpen={open} />
+          <MobileShell nav={nav} compact={compact} onOpen={open} onAdd={() => addOpen.set(true)} />
         </If>
-        {/* keeps scrolled content from showing through the status bar */}
+
+        <Sheet open={addOpen()} onOpenChange={(event) => addOpen.set(event.open)}>
+          <SheetContent side="bottom">
+            <SheetHeader>
+              <SheetTitle>{homeTab() === "dividend" ? "加进红利清单" : "加进自选"}</SheetTitle>
+            </SheetHeader>
+            <View style={{ paddingTop: 12 }}>
+              <AddSymbol
+                add={homeTab() === "dividend" ? addDividend : addFavorite}
+                onAdded={(code) => {
+                  addOpen.set(false);
+                  if (homeTab() === "dividend") return;
+                  open(code);
+                }}
+                label={homeTab() === "dividend" ? "加入清单" : "收藏"}
+                placeholder={homeTab() === "dividend" ? "股票代码，如 600886" : "股票代码，如 600036"}
+                hint={
+                  homeTab() === "dividend"
+                    ? "季 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。"
+                    : "加进自选后，列表会按「离触发多近」排。"
+                }
+              />
+            </View>
+          </SheetContent>
+        </Sheet>
+
+        {/* 顶部状态栏挡住滚动内容 */}
         <If when={compact() && safeArea().top > 0}>
           <View
             style={{
