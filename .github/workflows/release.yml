@@ -27,6 +27,9 @@ jobs:
           - os: ubuntu-latest
             target: android
     runs-on: ${{ matrix.os }}
+    env:
+      # nsh.json 只支持 >=0.7, <0.8；装 latest 会在版本检查就停下。
+      NSH_VERSION: v0.7.2
     steps:
       - uses: actions/checkout@v4
 
