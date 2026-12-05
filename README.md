@@ -5,7 +5,7 @@
 
 一个 A 股盯盘小工具：
 
-- **红利买点**：用**季 K 的 MA10** 找优质红利股的买点——收盘跌到季线以下就是买点区间，并告诉你现价相对它偏离多少；
+- **季 K 买点**：用**季 K 的 MA10** 找优质红利股的买点——收盘跌到季线以下就是买点区间，并告诉你现价相对它偏离多少；
 - **均线背离**：用日 K 按你设定的 MA 天数（10/20/50/200…）判断「均线背离」，并把预警低点、确认信号画在 K 线上；
 - **自选**：收藏几只，打开就能看到它们现在有没有预警。
 
@@ -23,39 +23,44 @@
 
 文件清单和各自的系统要求见下面的「下载」。
 
-首次启动自带 `601288 农业银行`。
+首次启动是空的：把常看的代码粘进「添加」里（一行一个），应用不替你选股票。
 
 ![自选](docs/shots/home-desktop.png)
 
-## 自选与添加
+> 下面这些截图还是 0.1.2 的界面；0.2 的自选是密集表、季 K 买点是一条 0 线，下次发版一起重截。
+
+## 自选与批量导入
 
 - 列表是密集表：`名称 / 现价 / 涨跌 / 状态 / 距触发`，一屏十二行左右；上面两档筛选：`全部 N` / `要看的 M`。
 - 排序：待确认在前、已确认其后、均线上方垫底；同组内按「离触发多近」从近到远。
 - 状态三种：`待确认`（琥珀，收盘破了 MA、等跌破那天的低点）、`已确认`（墨色，低点已破、信号出过）、`均线上方`（灰，没有要盯的位）。
 - `距触发` 一列：待确认是「再跌几个点」，已确认是「已经破几个点」，均线上方是「离最近的 MA 还有几个点」。
-- 添加在手机底部标签栏的「添加」里、桌面在侧栏底部，都是弹出的 sheet；收藏成功直接进个股页，重复或代码不对在框下面提示。
+- **批量导入**：点「添加」（手机在底部标签栏、桌面在侧栏底部），把一个或多个代码粘进去——一行一个，
+  也可以逗号、空格、分号隔开；`导入 N 只` 一次拉完，逐只显示成功/失败，失败的写原因。
+  已经在清单里的自动跳过，不算失败。导入是并发的（一次三只），失败的不影响其他只。
+- 装好之后清单是空的：不预置任何股票，第一屏就是「导入自选 / 导入季 K 买点」。
 - 收藏存在 `nsh/storage`（键 `ma.favorites.v1`），重开 App 还在；MA 天数和「回到 MA 上方作废」也一起存了。
 
 两个平台的导航按各自的习惯来：
 
 | | 桌面 | 手机 |
 | --- | --- | --- |
-| 导航 | 左侧 `Sidebar`：自选 / 红利买点 + 底部「添加代码」 | 底部标签栏：自选 / 红利买点 / 添加 |
+| 导航 | 左侧 `Sidebar`：自选 / 季 K 买点 + 底部「添加代码」 | 底部标签栏：自选 / 季 K 买点 / 添加 |
 | 打开一只票 | 点列表行，右边换成个股页，顶部面包屑回列表 | 点列表行推入个股页，系统返回键 / 手势 / 头部返回都能回 |
 | 内容宽度 | 收到 960 居中 | 通栏，左右 16 |
 | 个股页 | 报价 + 三行均线状态 + K 线 + 折叠的信号/规则/数据 | 同一套，只是更窄 |
 
 窗口宽度小于 760 自动切到手机形态，拖窄桌面窗口就能看到。
 
-## 红利买点（季 K 的 MA10）
+## 季 K 买点（季 K 的 MA10）
 
 把**季 K 的 MA10** 当优质红利股的买入点——收盘跌到它下面就是买点区间。这一屏把它算出来：
 
-![红利买点](docs/shots/dividend.png)
+![季 K 买点](docs/shots/dividend.png)
 
-手机上是首页顶部的「红利买点」标签：
+手机上是底部标签栏的「季 K 买点」：
 
-![手机上的红利买点](docs/shots/dividend-mobile.png)
+![手机上的季 K 买点](docs/shots/dividend-mobile.png)
 
 - **季 MA10** = 最近 10 个季度收盘价的均值（约 2 年半）。季 K 由月线聚合成：季度开盘取首月开盘、收盘取末月收盘、高低取区间极值。
 - **偏离** =（最新价 − 季 MA10）/ 季 MA10。`低于 9.9%` 表示现价比季 MA10 低 9.9%，在买点区间；`高于 3.5%` 表示高出 3.5%。
@@ -154,7 +159,7 @@ MA 窗口不足时不出结论。
 
 ## 跑起来
 
-需要两样东西：[nsh](https://nsh.dev/docs/installation)（编译器 + 运行时）和 Node.js（只为装 stock-sdk）。
+需要两样东西：[nsh](https://nsh.dev/docs/installation)（编译器 + 运行时，**0.8.x**，`nsh.json` 里写着 `>=0.8, <0.9`）和 Node.js（只为装 stock-sdk）。
 
 ```bash
 git clone https://github.com/HenryZhang-ZHY/si.git && cd si
@@ -163,7 +168,7 @@ npm install          # stock-sdk（shadcn-nsh 的组件已经在仓库里，不�
 nsh run .            # 本机桌面窗口（Windows / macOS / Linux），改代码热更新
 nsh run . --target android   # 装到手机 / 模拟器上开发调试
 nsh run . --target web
-nsh test .           # 纯逻辑单测，53 个（规则 / 图 / 距离 / 摘要 / 分层）
+nsh test .           # 纯逻辑单测，60 个（规则 / 图 / 距离 / 摘要 / 导入 / 分层）
 nsh check            # 类型检查
 nsh package . --target windows   # 打桌面安装包
 ```
@@ -257,7 +262,7 @@ Windows 是 `si\` + `si.zip`（装了 Inno Setup 还会给 `si-setup.exe`），m
 
 ```bash
 npm run package:web            # 输出 dist/web/si
-npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-src 'self' 'wasm-unsafe-eval'
+npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-src 'self' 'wasm-unsafe-eval' blob: 'unsafe-inline'
 ```
 
 > Web 版的行情走浏览器那侧的 JSONP（stock-sdk 自带），所以和原生一样能取到数据，不需要后端代理。
@@ -313,14 +318,14 @@ src/presentation/               界面
   state/route.ts                现在在哪一屏
   shells/mobile-shell.tsx       底部标签栏 + NavStack
   shells/desktop-shell.tsx      侧栏 + 一栏内容
-  shells/home-switch.tsx        列表那一屏切自选 / 红利买点
+  shells/home-switch.tsx        列表那一屏切自选 / 季 K 买点
   screens/WatchPage.tsx         自选：密集表（筛选 / 状态轨 / 距触发）
-  screens/DividendPage.tsx      红利买点：一条共用的 0 线
+  screens/DividendPage.tsx      季 K 买点：一条共用的 0 线
   screens/SymbolPage.tsx        个股：报价 / 三行均线状态 / K 线 / 折叠证据
   ui/KLineChart.tsx             Canvas 蜡烛图 + 拖动读数
   ui/DistanceGauge.tsx          一条刻度：● 现价，｜ 关键位
   ui/TabBar.tsx                 手机底部标签栏
-  ui/AddSymbol.tsx              代码输入 + 收藏（放在 sheet 里）
+  ui/ImportSymbols.tsx          批量导入：一行一个代码，失败的逐条列出
   format.ts                     价格 / 百分比 / 日期 / 金额怎么写
   palette.ts                    涨跌色与状态色（全 app 唯一写死颜色的地方）
 
@@ -373,10 +378,10 @@ model.arms[0];   // { low: 9.8, from: 3, to: 4, confirmed: true } —— 就是�
 | 键 | 内容 |
 | --- | --- |
 | `ma.favorites.v1` | 自选列表 `[{ code, name }]` |
-| `ma.dividend.v1` | 红利股清单 |
+| `ma.dividend.v1` | 季 K 买点清单 |
 | `ma.periods.v1` | 均线天数 `[10, 20, 50, 200]` |
 | `ma.cancelReclaim.v1` | 「回到 MA 上方作废」开关 |
-| `ma.homeTab.v1` | 上次停在「自选」还是「红利买点」 |
+| `ma.homeTab.v1` | 上次停在「自选」还是「季 K 买点」 |
 | `ma.cache.v2.<code>` | 一只股票的行情摘要（见下） |
 
 ### 缓存：先画出来，再更新
