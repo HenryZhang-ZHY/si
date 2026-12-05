@@ -18,8 +18,8 @@ import { titleOf, type Route } from "../state/route";
 import { SymbolPage } from "../screens/SymbolPage";
 import { HomeSwitch } from "./home-switch";
 
-/** 桌面形态：左边两栏切换，右边是列表或个股。 */
-export function DesktopShell(props: {
+/** 宽窗口（平板 / 浏览器）：左边两栏切换，右边是列表或个股。 */
+export function WideShell(props: {
   route: () => Route;
   compact: () => boolean;
   onOpen: (code: string) => void;

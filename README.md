@@ -10,14 +10,13 @@
 - **自选**：收藏几只，打开就能看到它们现在有没有预警。
 
 [Native Shell](https://nsh.dev)（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/stock-sdk) 取行情，
-[shadcn-nsh](https://shadcn-nsh.aning.dev/) 做组件。桌面（Windows / macOS / Linux）、手机（Android）、Web 同一份代码。
+[shadcn-nsh](https://shadcn-nsh.aning.dev/) 做组件。只发**手机（Android）**和**浏览器**两个形态；宽窗口（平板、浏览器）用两栏，窄窗口用底部标签栏。
 
 ## 安装
 
 | 想怎么用 | 怎么装 |
 | --- | --- |
 | 手机（Android 8+，arm64） | [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest) 下 `si-*-arm64.apk`，或 `adb install -r` |
-| 桌面 | Releases 里的 `si-windows.zip` / `si-macos.zip` / `si-linux.tar.gz` |
 | 浏览器 | https://henryzhang-zhy.github.io/si/ |
 | 从源码跑 | `npm install && nsh run .`（见「跑起来」） |
 
@@ -25,9 +24,7 @@
 
 首次启动是空的：把常看的代码粘进「添加」里（一行一个），应用不替你选股票。
 
-![自选](docs/shots/home-desktop.png)
-
-> 下面这些截图还是 0.1.2 的界面；0.2 的自选是密集表、季 K 买点是一条 0 线，下次发版一起重截。
+> 下面几张截图还是 0.1.2 的界面；现在的自选是密集表、季 K 买点是一条 0 线，下次发版一起重截。
 
 ## 自选与批量导入
 
@@ -35,7 +32,7 @@
 - 排序：待确认在前、已确认其后、均线上方垫底；同组内按「离触发多近」从近到远。
 - 状态三种：`待确认`（琥珀，收盘破了 MA、等跌破那天的低点）、`已确认`（墨色，低点已破、信号出过）、`均线上方`（灰，没有要盯的位）。
 - `距触发` 一列：待确认是「再跌几个点」，已确认是「已经破几个点」，均线上方是「离最近的 MA 还有几个点」。
-- **批量导入**：点「添加」（手机在底部标签栏、桌面在侧栏底部），整段粘进去就行——只认 **6 位数字**，
+- **批量导入**：点「添加」（手机在底部标签栏、宽窗口在侧栏底部），整段粘进去就行——只认 **6 位数字**，
   别的字（分组、名字、markdown 的 `-`、表格、`sh`/`.SH` 前后缀、日期涨跌幅）一律忽略：
 
   ```text
@@ -51,14 +48,14 @@
 
 两个平台的导航按各自的习惯来：
 
-| | 桌面 | 手机 |
+| | 宽窗口（平板 / 浏览器） | 手机 |
 | --- | --- | --- |
 | 导航 | 左侧 `Sidebar`：自选 / 季 K 买点 + 底部「添加代码」 | 底部标签栏：自选 / 季 K 买点 / 添加 |
 | 打开一只票 | 点列表行，右边换成个股页，顶部面包屑回列表 | 点列表行推入个股页，系统返回键 / 手势 / 头部返回都能回 |
 | 内容宽度 | 收到 960 居中 | 通栏，左右 16 |
 | 个股页 | 报价 + 三行均线状态 + K 线 + 折叠的信号/规则/数据 | 同一套，只是更窄 |
 
-窗口宽度小于 760 自动切到手机形态，拖窄桌面窗口就能看到。
+窗口宽度小于 760 自动切到手机形态；浏览器里把窗口拖窄就能看到。
 
 ## 季 K 买点（季 K 的 MA10）
 
@@ -173,12 +170,13 @@ MA 窗口不足时不出结论。
 git clone https://github.com/HenryZhang-ZHY/si.git && cd si
 npm install          # stock-sdk（shadcn-nsh 的组件已经在仓库里，不用再跑 CLI）
 
-nsh run .            # 本机桌面窗口（Windows / macOS / Linux），改代码热更新
+nsh run .            # 本机窗口（开发用，改代码热更新）
 nsh run . --target android   # 装到手机 / 模拟器上开发调试
 nsh run . --target web
-nsh test .           # 纯逻辑单测，60 个（规则 / 图 / 距离 / 摘要 / 导入 / 分层）
-nsh check            # 类型检查
-nsh package . --target windows   # 打桌面安装包
+nsh test .           # 纯逻辑单测，62 个（规则 / 图 / 距离 / 摘要 / 导入 / 分层）
+npm run check        # 类型检查 + 分层守卫
+npm run package:android   # 打 arm64 的 apk（就是发版那个）
+npm run package:web       # 打静态站（GitHub Pages 用）
 ```
 
 界面上：
@@ -204,8 +202,8 @@ npx shadcn-nsh@latest diff                    # 看自己改过哪些
 
 | 组件 | 用在哪 |
 | --- | --- |
-| `Sidebar`（`SidebarProvider` / `SidebarInset` / `SidebarMenu…`） | 桌面左侧栏：自选入口、收藏行、行尾操作、底部添加；Ctrl+B 折叠、窄屏自动变 sheet |
-| `NavStack` + `NavPage` | 手机导航：首页为根、个股页推入，桌面自动画带返回的头部 |
+| `Sidebar`（`SidebarProvider` / `SidebarInset` / `SidebarMenu…`） | 宽窗口左侧栏：自选 / 季 K 买点入口、底部导入；Ctrl+B 折叠、窄屏自动变 sheet |
+| `NavStack` + `NavPage` | 手机导航：首页为根、个股页推入，宽窗口自动画带返回的头部 |
 | `Item` / `ItemGroup` / `ItemContent` / `ItemActions` | 首页收藏行 |
 | `Badge` | 行内 `待确认 N` / `已确认 N`（`tone="warning"` / `"destructive"`） |
 | `Empty` | 没有收藏时的空状态 |
@@ -229,10 +227,7 @@ npx shadcn-nsh@latest diff                    # 看自己改过哪些
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `si-*-arm64.apk`（约 22 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
-| Windows | `si-windows.zip`（10.8 MB） | 解压后运行 `si\si.exe`，Windows 10 1809+ |
-| macOS | `si-macos.zip`（8.9 MB） | 解压得到 `si.app`，需要 macOS 14+；ad-hoc 签名，首次打开要右键「打开」或 `xattr -dr com.apple.quarantine si.app` |
-| Linux | `si-linux.tar.gz`（24.1 MB） | 解压后运行 `si/si`，需要 GTK 4.14+（Ubuntu 24.04 及以上） |
+| Android | `si-*-arm64.apk`（约 22 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；不发桌面安装包 |
 | Web | https://henryzhang-zhy.github.io/si/ | 浏览器直接开（Safari 16.4+ / Chrome 97+ / Firefox 108+） |
 
 Android 装到手机：
@@ -245,26 +240,24 @@ adb install -r si-0.3.1-arm64.apk
 或者把 apk 传到手机（微信 / 网盘 / 数据线），点开安装，第一次要允许「安装未知应用」。
 包名 `dev.si.madivergence`，用 debug key 签名（侧载够用；上架要自己生成 keystore）。
 
-自己重打（每个桌面目标只能在其自己的系统上打；Windows 版要在 Windows 上打，macOS 版要在 macOS 上打）：
+自己重打：
 
 ```bash
 npm run package:android     # = nsh package . --target android --abi arm64-v8a
-npm run package:windows     # 或 package:macos / package:linux / package:web
 nsh package . --target android --run   # 打完直接装到连着的设备并启动
 ```
 
-`nsh package` 输出的 `.nsh/out/`（或 `-o` 指定的目录）里：
-Windows 是 `si\` + `si.zip`（装了 Inno Setup 还会给 `si-setup.exe`），macOS 是 `si.app`，Linux 是 `si/` + `si.tar.gz`。
+产物在 `.nsh/out/si.apk`（或 `-o` 指定的目录）。
 
-> Android 包没装 NDK，用的是 NSH 预制的运行时（带全部原生能力），所以 50 MB 偏大。
+> Android 包没装 NDK，用的是 NSH 预制的运行时（带全部原生能力），所以 20 多 MB 偏大。
 > `sdkmanager "ndk;<version>"` 装好 NDK 后，`nsh package` 会按 app 实际用到的能力裁剪运行时，包会小很多。
 
 ## Web 版与 GitHub Pages
 
-仓库里有两个 workflow：
+两个 workflow：
 
 - **[pages.yml](.github/workflows/pages.yml)**：push 到 `main` 就打 web 包并发到 GitHub Pages（https://henryzhang-zhy.github.io/si/）。
-- **[release.yml](.github/workflows/release.yml)**：推一个 `v*` tag，在 windows-latest / macos-latest / ubuntu-latest 上分别打 Windows、macOS、Linux，外加 Android（arm64），一起挂到这个 tag 的 release 上。
+- **[release.yml](.github/workflows/release.yml)**：推一个 `v*` tag，打一个 arm64 的 APK 挂到这个 tag 的 release 上（桌面三个平台不再发包）。
 
 本机打 web 包看效果：
 
@@ -295,7 +288,7 @@ npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-sr
 `node tools/check-layers.mjs` 守着这条线（31 个源文件，跑一次就知道有没有人往上回指）。
 
 ```
-App.tsx                         组合根：一个 Window、一份状态、两个形态（桌面 / 手机）
+App.tsx                         组合根：一个 Window、一份状态、两个形态（宽窗口 / 手机）
 components/ui/*, lib/ui/*       shadcn-nsh 的组件和主题（CLI 装进来的，源码归项目所有）
 theme.json                      主题 token（shadcn neutral），nsh.json 指向它
 
@@ -325,7 +318,7 @@ src/presentation/               界面
   state/store.ts                ★ 信号 + 调用例；读模型交给页面
   state/route.ts                现在在哪一屏
   shells/mobile-shell.tsx       底部标签栏 + NavStack
-  shells/desktop-shell.tsx      侧栏 + 一栏内容
+  shells/wide-shell.tsx         宽窗口：侧栏 + 一栏内容
   shells/home-switch.tsx        列表那一屏切自选 / 季 K 买点
   screens/WatchPage.tsx         自选：密集表（筛选 / 状态轨 / 距触发）
   screens/DividendPage.tsx      季 K 买点：一条共用的 0 线
@@ -372,13 +365,10 @@ model.arms[0];   // { low: 9.8, from: 3, to: 4, confirmed: true } —— 就是�
 
 | 平台 | 存储在哪 |
 | --- | --- |
-| Windows | `%APPDATA%\dev.si.madivergence\storage.json` |
-| macOS | `~/Library/Application Support/dev.si.madivergence/storage.json` |
-| Linux | `$XDG_DATA_HOME/dev.si.madivergence/storage.json`（默认 `~/.local/share/...`） |
 | Android | 应用私有目录（`filesDir`）下的 `storage.json` |
 | Web | 浏览器 `localStorage` |
 
-桌面 / 移动端是引擎的 `FileStorage`：所有键值存成一个 JSON 对象，改动后整份重写（先写临时文件再原子替换），
+Android 是引擎的 `FileStorage`：所有键值存成一个 JSON 对象，改动后整份重写（先写临时文件再原子替换），
 所以写崩了只会留旧版或新版，不会留半份。Web 是 `localStorage`，键名前缀是 app id，所以同一个域下多个应用互不干扰。
 
 用到的键：

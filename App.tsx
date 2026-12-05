@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { colors } from "@/lib/ui/theme";
 import { homeTab, hydrate, importDividends, importFavorites } from "./src/presentation/state/store";
 import type { Route } from "./src/presentation/state/route";
-import { DesktopShell } from "./src/presentation/shells/desktop-shell";
+import { WideShell } from "./src/presentation/shells/wide-shell";
 import { MobileShell } from "./src/presentation/shells/mobile-shell";
 import { ImportSymbols } from "./src/presentation/ui/ImportSymbols";
 
@@ -52,7 +52,7 @@ function App() {
         <If
           when={compact()}
           else={
-            <DesktopShell
+            <WideShell
               route={route}
               compact={compact}
               onOpen={open}

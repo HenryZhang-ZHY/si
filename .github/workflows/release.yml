@@ -1,8 +1,8 @@
 name: release
 
-# Packages every target for a tag and attaches the files to the release:
-#   v* → GitHub release with si-windows.zip, si-macos.zip, si-linux.tar.gz,
-#        si-<version>-arm64.apk
+# 只发 Android：tag 打上来就打一个 arm64 的 APK 挂到 release 上。
+#   v* → GitHub release，附件是 si-<version>-arm64.apk
+# Web 版走 pages.yml，桌面三个平台不再发包。
 
 on:
   push:
@@ -14,19 +14,7 @@ permissions:
 
 jobs:
   package:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: windows
-          - os: macos-latest
-            target: macos
-          - os: ubuntu-latest
-            target: linux
-          - os: ubuntu-latest
-            target: android
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     env:
       # nsh.json 支持 >=0.8, <0.9；钉住测过的版本，免得 0.9 一发布 CI 就挂。
       NSH_VERSION: v0.8.1
@@ -38,15 +26,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install nsh (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          irm https://nsh.dev/install.ps1 | iex
-          "$env:LOCALAPPDATA\nsh\bin" | Out-File -Append -Encoding utf8 "$env:GITHUB_PATH"
-
-      - name: Install nsh (macOS and Linux)
-        if: runner.os != 'Windows'
+      - name: Install nsh
         run: |
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -54,31 +34,10 @@ jobs:
       - run: npm ci
 
       - name: Android SDK packages
-        if: matrix.target == 'android'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
 
-      - name: Package — Windows
-        if: matrix.target == 'windows'
-        shell: pwsh
-        run: |
-          nsh package . --target windows -o out
-          Compress-Archive -Path out\si -DestinationPath si-windows.zip
-
-      - name: Package — macOS
-        if: matrix.target == 'macos'
-        run: |
-          nsh package . --target macos -o out
-          ditto -c -k --sequesterRsrc --keepParent out/si.app si-macos.zip
-
-      - name: Package — Linux
-        if: matrix.target == 'linux'
-        run: |
-          nsh package . --target linux -o out
-          tar -czf si-linux.tar.gz -C out si
-
       - name: Package — Android (arm64 only)
-        if: matrix.target == 'android'
         run: |
           nsh package . --target android --abi arm64-v8a -o out
           version="${GITHUB_REF_NAME#v}"
@@ -87,12 +46,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: si-${{ matrix.target }}
-          path: |
-            si-windows.zip
-            si-macos.zip
-            si-linux.tar.gz
-            si-*-arm64.apk
+          name: si-android
+          path: si-*-arm64.apk
           if-no-files-found: error
 
   publish:

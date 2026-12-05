@@ -16,9 +16,6 @@
     "test": "nsh test .",
     "check": "nsh check && node tools/check-layers.mjs",
     "package:android": "nsh package . --target android --abi arm64-v8a",
-    "package:windows": "nsh package . --target windows",
-    "package:macos": "nsh package . --target macos",
-    "package:linux": "nsh package . --target linux",
     "package:web": "nsh package . --target web"
   },
   "dependencies": {
