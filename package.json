@@ -1,6 +1,6 @@
 {
   "name": "si",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "si — 红利股季线买点 + 均线背离盯盘工具（Native Shell + stock-sdk + shadcn-nsh）",
   "license": "MIT",
