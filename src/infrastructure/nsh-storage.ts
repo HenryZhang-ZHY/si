@@ -98,7 +98,7 @@ export function createSummaryStore(): SummaryStore {
   };
 }
 
-/** 收藏、红利清单和设置。 */
+/** 收藏、季 K 清单和设置。 */
 export function createSettingsStore(): SettingsStore {
   return {
     async read(): Promise<StoredSettings> {

@@ -10,7 +10,7 @@ import { changeFromBars, matchesPeriods } from "./summarise";
  * 不用起界面。
  */
 
-/** 名字按可信度取：接口 > 收藏 > 缓存 > 红利清单，最后才退回代码。 */
+/** 名字按可信度取：接口 > 收藏 > 缓存 > 季 K 清单，最后才退回代码。 */
 export function resolveName(input: {
   code: string;
   known?: string;
@@ -132,7 +132,7 @@ export function resolveSymbolState(input: {
   };
 }
 
-/** 红利买点的一行。 */
+/** 季 K 买点的一行。 */
 export function resolveDividendState(input: {
   code: string;
   name: string;

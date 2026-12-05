@@ -10,11 +10,10 @@ import type {
   SymbolState,
   SymbolSummary,
 } from "../../application/dto";
+import { onlyNewCodes, runPool, type ImportReport } from "../../application/import";
 import { resolveDividendState, resolveName, resolveSymbolState } from "../../application/resolve";
-import { SEED_DIVIDENDS, SEED_FAVORITES } from "../../application/seeds";
-import type { AddResult } from "../../application/dto";
 import { DEFAULT_MA_PERIODS, normalisePeriods, withPeriod, withoutPeriod } from "../../domain/ma-periods";
-import { parseSymbolCode } from "../../domain/symbol-code";
+import { parseSymbolCode, parseSymbolList } from "../../domain/symbol-code";
 import { services, settingsStore } from "../../app/container";
 
 /**
@@ -22,14 +21,25 @@ import { services, settingsStore } from "../../app/container";
  *
  * 这里只做三件事：读端口（`services` / `settingsStore`）、更新信号、把只读模型交给
  * 页面。规则、算数、存储格式都不在这。
+ *
+ * 清单一开始是空的：装好之后要自己导入，应用不替用户选股票。
  */
+
+/** 导入的进度：已经处理完几只，总共几只。 */
+export interface ImportProgress {
+  done: number;
+  total: number;
+}
+
+/** 同时拉几只：接口别打满，也别一只一只排队。 */
+const IMPORT_CONCURRENCY = 3;
 
 /* ------------------------------------------------------------------ */
 /* 状态                                                                */
 /* ------------------------------------------------------------------ */
 
-export const favorites = signal<Favorite[]>([...SEED_FAVORITES]);
-export const dividendList = signal<DividendEntry[]>([...SEED_DIVIDENDS]);
+export const favorites = signal<Favorite[]>([]);
+export const dividendList = signal<DividendEntry[]>([]);
 export const periods = signal<number[]>([...DEFAULT_MA_PERIODS]);
 export const cancelOnReclaim = signal(true);
 export const homeTab = signal<HomeTab>("watch");
@@ -54,6 +64,10 @@ export const hydrated = signal(false);
 /* 小工具                                                              */
 /* ------------------------------------------------------------------ */
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function currentSettings(): Settings {
   return { periods: periods(), cancelOnReclaim: cancelOnReclaim(), homeTab: homeTab() };
 }
@@ -63,7 +77,7 @@ function rememberName(code: string, name: string): void {
   names.update((map) => (map[code] === name ? map : { ...map, [code]: name }));
 }
 
-/** 名字按可信度取：接口 > 收藏 > 缓存 > 红利清单，最后才退回代码。 */
+/** 名字按可信度取：接口 > 收藏 > 缓存 > 季 K 清单，最后才退回代码。 */
 export function nameOf(code: string): string {
   return resolveName({
     code,
@@ -98,7 +112,7 @@ export function symbolView(code: string): SymbolState {
   });
 }
 
-/** 红利清单里的一行。 */
+/** 季 K 清单里的一行。 */
 export function dividendView(code: string): DividendState {
   const error = quarterlyFailures()[code] ?? "";
   return resolveDividendState({
@@ -120,8 +134,8 @@ export async function hydrate(): Promise<void> {
   if (hydrated()) return;
 
   const stored = await settingsStore.read();
-  if (stored.favorites !== null) favorites.set(stored.favorites);
-  if (stored.dividendList !== null) dividendList.set(stored.dividendList);
+  favorites.set(stored.favorites ?? []);
+  dividendList.set(stored.dividendList ?? []);
   if (stored.settings !== null) {
     periods.set(normalisePeriods(stored.settings.periods, DEFAULT_MA_PERIODS));
     cancelOnReclaim.set(stored.settings.cancelOnReclaim);
@@ -130,11 +144,13 @@ export async function hydrate(): Promise<void> {
   for (const favorite of favorites()) rememberName(favorite.code, favorite.name);
 
   const codes = [...new Set([...favorites().map((item) => item.code), ...dividendList().map((item) => item.code)])];
-  const restored = await services.symbol.restore(codes);
-  summaries.set(restored);
-  for (const code of Object.keys(restored)) {
-    const summary = restored[code];
-    if (summary !== undefined) rememberName(code, summary.name);
+  if (codes.length > 0) {
+    const restored = await services.symbol.restore(codes);
+    summaries.set(restored);
+    for (const code of Object.keys(restored)) {
+      const summary = restored[code];
+      if (summary !== undefined) rememberName(code, summary.name);
+    }
   }
 
   hydrated.set(true);
@@ -146,6 +162,29 @@ export async function hydrate(): Promise<void> {
 /* 拉数据                                                              */
 /* ------------------------------------------------------------------ */
 
+/** 拉一只股票的日线并落到信号里；失败就抛，让调用方决定怎么记。 */
+async function pullSymbol(code: string): Promise<void> {
+  const { snapshot, summary } = await services.symbol.load(code, currentSettings(), summaries()[code]);
+  snapshots.update((map) => ({ ...map, [code]: snapshot }));
+  summaries.update((map) => ({ ...map, [code]: summary }));
+  if (summary.name === "") return;
+
+  rememberName(code, summary.name);
+  const before = favorites();
+  const next = before.map((item) => (item.code === code && item.name !== summary.name ? { ...item, name: summary.name } : item));
+  if (next.some((item, index) => item !== before[index])) {
+    favorites.set(next);
+    await settingsStore.writeFavorites(next);
+  }
+}
+
+/** 拉一只股票的月线并落到信号里；失败就抛。 */
+async function pullQuarterly(code: string): Promise<void> {
+  const { snapshot, summary } = await services.dividend.load(code, summaries()[code]);
+  quarterly.update((map) => ({ ...map, [code]: snapshot }));
+  summaries.update((map) => ({ ...map, [code]: summary }));
+}
+
 /** 拉一只股票的日线；`force` 忽略「这次已经拉过」。 */
 export async function loadSymbol(code: string, force = false): Promise<void> {
   const parsed = parseSymbolCode(code);
@@ -156,22 +195,10 @@ export async function loadSymbol(code: string, force = false): Promise<void> {
   pending.update((map) => ({ ...map, [symbol]: true }));
   failures.update((map) => ({ ...map, [symbol]: "" }));
   try {
-    const { snapshot, summary } = await services.symbol.load(symbol, currentSettings(), summaries()[symbol]);
-    snapshots.update((map) => ({ ...map, [symbol]: snapshot }));
-    summaries.update((map) => ({ ...map, [symbol]: summary }));
-
-    if (summary.name !== "") {
-      rememberName(symbol, summary.name);
-      const before = favorites();
-      const next = before.map((item) => (item.code === symbol && item.name !== summary.name ? { ...item, name: summary.name } : item));
-      if (next.some((item, index) => item !== before[index])) {
-        favorites.set(next);
-        await settingsStore.writeFavorites(next);
-      }
-    }
+    await pullSymbol(symbol);
   } catch (error) {
     // 失败不清屏：缓存还在，屏幕上继续显示上次的数，只把原因记下来。
-    failures.update((map) => ({ ...map, [symbol]: error instanceof Error ? error.message : String(error) }));
+    failures.update((map) => ({ ...map, [symbol]: messageOf(error) }));
   } finally {
     pending.update((map) => ({ ...map, [symbol]: false }));
   }
@@ -209,11 +236,9 @@ export async function loadQuarterly(code: string, force = false): Promise<void> 
   quarterlyPending.update((map) => ({ ...map, [symbol]: true }));
   quarterlyFailures.update((map) => ({ ...map, [symbol]: "" }));
   try {
-    const { snapshot, summary } = await services.dividend.load(symbol, summaries()[symbol]);
-    quarterly.update((map) => ({ ...map, [symbol]: snapshot }));
-    summaries.update((map) => ({ ...map, [symbol]: summary }));
+    await pullQuarterly(symbol);
   } catch (error) {
-    quarterlyFailures.update((map) => ({ ...map, [symbol]: error instanceof Error ? error.message : String(error) }));
+    quarterlyFailures.update((map) => ({ ...map, [symbol]: messageOf(error) }));
   } finally {
     quarterlyPending.update((map) => ({ ...map, [symbol]: false }));
   }
@@ -231,6 +256,91 @@ export function loadDividends(force = false): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* 批量导入                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 粘贴一批代码，一次导进去。
+ *
+ * 已经有的跳过；每只都先拉一次数据，拉不到的记进 `failed` 不阻塞别人；
+ * 全部跑完才写一次清单，所以中途不会写半份。
+ */
+export async function importFavorites(
+  text: string,
+  onProgress?: (progress: ImportProgress) => void,
+): Promise<ImportReport> {
+  const codes = parseSymbolList(text);
+  const fresh = onlyNewCodes(
+    codes,
+    favorites().map((item) => item.code),
+  );
+  let done = 0;
+
+  const results = await runPool(
+    fresh,
+    async (code) => {
+      try {
+        await pullSymbol(code);
+        return { code, reason: "" };
+      } catch (error) {
+        return { code, reason: messageOf(error) };
+      } finally {
+        done += 1;
+        onProgress?.({ done, total: fresh.length });
+      }
+    },
+    IMPORT_CONCURRENCY,
+  );
+
+  const added = results.filter((item) => item.reason === "").map((item) => item.code);
+  const failed = results.filter((item) => item.reason !== "").map((item) => ({ code: item.code, reason: item.reason }));
+  if (added.length > 0) {
+    const next = [...favorites(), ...added.map((code) => ({ code, name: nameOf(code) }))];
+    favorites.set(next);
+    await settingsStore.writeFavorites(next);
+  }
+  return { added, failed, skipped: codes.length - fresh.length };
+}
+
+/** 同一套，导进季 K 买点清单。 */
+export async function importDividends(
+  text: string,
+  onProgress?: (progress: ImportProgress) => void,
+): Promise<ImportReport> {
+  const codes = parseSymbolList(text);
+  const fresh = onlyNewCodes(
+    codes,
+    dividendList().map((item) => item.code),
+  );
+  let done = 0;
+
+  const results = await runPool(
+    fresh,
+    async (code) => {
+      try {
+        await pullQuarterly(code);
+        return { code, reason: "" };
+      } catch (error) {
+        return { code, reason: messageOf(error) };
+      } finally {
+        done += 1;
+        onProgress?.({ done, total: fresh.length });
+      }
+    },
+    IMPORT_CONCURRENCY,
+  );
+
+  const added = results.filter((item) => item.reason === "").map((item) => item.code);
+  const failed = results.filter((item) => item.reason !== "").map((item) => ({ code: item.code, reason: item.reason }));
+  if (added.length > 0) {
+    const next = [...dividendList(), ...added.map((code) => ({ code, name: nameOf(code) }))];
+    dividendList.set(next);
+    await settingsStore.writeDividends(next);
+  }
+  return { added, failed, skipped: codes.length - fresh.length };
+}
+
+/* ------------------------------------------------------------------ */
 /* 清单                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -242,40 +352,6 @@ export function removeFavorite(code: string): void {
   const next = favorites().filter((item) => item.code !== code);
   favorites.set(next);
   void settingsStore.writeFavorites(next);
-}
-
-/** 加进自选：先拉一次，拿到名字再用它。 */
-export async function addFavorite(input: string): Promise<AddResult> {
-  const parsed = parseSymbolCode(input);
-  if (parsed === null) return { ok: false, code: "", reason: "先填一个代码，比如 600036" };
-  const code = parsed.value;
-  if (isFavorite(code)) return { ok: false, code, reason: `${code} 已经在收藏里了` };
-
-  await loadSymbol(code);
-  const failure = failures()[code] ?? "";
-  if (failure !== "") return { ok: false, code, reason: failure };
-
-  const next = [...favorites(), { code, name: nameOf(code) }];
-  favorites.set(next);
-  await settingsStore.writeFavorites(next);
-  return { ok: true, code };
-}
-
-/** 加进红利清单：先拉季线，拿不到就不加。 */
-export async function addDividend(input: string): Promise<AddResult> {
-  const parsed = parseSymbolCode(input);
-  if (parsed === null) return { ok: false, code: "", reason: "先填一个代码" };
-  const code = parsed.value;
-  if (dividendList().some((item) => item.code === code)) return { ok: false, code, reason: `${code} 已经在清单里了` };
-
-  await loadQuarterly(code);
-  const failure = quarterlyFailures()[code] ?? "";
-  if (failure !== "") return { ok: false, code, reason: failure };
-
-  const next = [...dividendList(), { code, name: nameOf(code) }];
-  dividendList.set(next);
-  await settingsStore.writeDividends(next);
-  return { ok: true, code };
 }
 
 export function removeDividend(code: string): void {

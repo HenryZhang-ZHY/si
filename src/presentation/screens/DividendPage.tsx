@@ -1,5 +1,6 @@
 import { computed, signal, Text, View } from "nsh";
 
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Icon, Info, Leaf } from "@/lib/ui/icons";
@@ -39,8 +40,8 @@ function buildRow(entry: { code: string }): Row {
   };
 }
 
-/** 红利买点：一条共用的 0 线，低于季线的往左长。 */
-export function DividendPage(props: { compact: () => boolean; onOpen: (code: string) => void }) {
+/** 季 K 买点：一条共用的 0 线，低于季线的往左长。 */
+export function DividendPage(props: { compact: () => boolean; onOpen: (code: string) => void; onAdd: () => void }) {
   const aboutOpen = signal(false);
 
   const rows = computed<Row[]>(() =>
@@ -61,7 +62,7 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
     <View class="gap-3">
       <View class="flex-row items-center gap-2">
         <Text class={props.compact() ? "text-lg font-semibold text-foreground" : "text-xl font-semibold text-foreground"}>
-          红利买点
+          季 K 买点
         </Text>
         <Text class="text-xs text-muted-foreground">{`${dividendList().length} 只`}</Text>
         <View class="flex-1" />
@@ -71,7 +72,7 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
         <View
           onPress={() => loadDividends(true)}
           role="button"
-          accessibilityLabel="刷新红利清单"
+          accessibilityLabel="刷新季 K 清单"
           style={{ paddingLeft: 8, paddingRight: 8, paddingTop: 6, paddingBottom: 6 }}
         >
           <Text class="text-xs font-medium" style={{ color: colors.foreground }}>
@@ -94,8 +95,9 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
                 <Icon icon={Leaf} size={24} tint={colors.mutedForeground} />
               </EmptyMedia>
               <EmptyTitle>清单是空的</EmptyTitle>
-              <EmptyDescription>在「添加」里填一个代码，把它加进红利股清单。</EmptyDescription>
+              <EmptyDescription>把常看的红利股粘进来，低于季线 MA10 的会排到上面。</EmptyDescription>
             </EmptyHeader>
+            <Button onPress={props.onAdd}>导入季 K 买点</Button>
           </Empty>
         }
       >
@@ -150,7 +152,9 @@ function DividendRow(props: { row: () => Row; onOpen: (code: string) => void }) 
     >
       <View class="flex-row items-baseline gap-2">
         <Text class="text-sm font-semibold text-foreground">{props.row().name}</Text>
-        <Text class="text-xs text-muted-foreground">{props.row().code}</Text>
+        <If when={props.row().name !== props.row().code}>
+          <Text class="text-xs text-muted-foreground">{props.row().code}</Text>
+        </If>
         <If when={props.row().below}>
           <View style={{ borderRadius: 4, backgroundColor: CONFIRMED, paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 1 }}>
             <Text class="text-xs font-medium" style={{ color: "#ffffff", fontSize: 10 }}>

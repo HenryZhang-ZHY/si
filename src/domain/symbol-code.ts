@@ -26,3 +26,20 @@ export function isSameSymbol(a: SymbolCode, b: SymbolCode): boolean {
 export function looksNumeric(code: SymbolCode): boolean {
   return /^\d{6}$/.test(code.value);
 }
+
+/**
+ * 一段文本里的所有代码：一行一个也行，逗号、空格、分号、顿号、换行都算分隔。
+ * 去掉空段和重复，保留用户输入的顺序。
+ */
+export function parseSymbolList(text: string): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const piece of text.split(/[\s,，;；、/|]+/)) {
+    const code = parseSymbolCode(piece);
+    if (code === null) continue;
+    if (seen.has(code.value)) continue;
+    seen.add(code.value);
+    codes.push(code.value);
+  }
+  return codes;
+}

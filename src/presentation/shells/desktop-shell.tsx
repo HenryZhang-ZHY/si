@@ -60,7 +60,7 @@ export function DesktopShell(props: {
                   props.onHome();
                 }}
               >
-                红利买点
+                季 K 买点
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

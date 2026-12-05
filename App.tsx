@@ -3,11 +3,11 @@ import { Window } from "nsh/desktop";
 import { createNavStack } from "@/components/ui/nav-stack";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { colors } from "@/lib/ui/theme";
-import { addDividend, addFavorite, homeTab, hydrate } from "./src/presentation/state/store";
+import { homeTab, hydrate, importDividends, importFavorites } from "./src/presentation/state/store";
 import type { Route } from "./src/presentation/state/route";
 import { DesktopShell } from "./src/presentation/shells/desktop-shell";
 import { MobileShell } from "./src/presentation/shells/mobile-shell";
-import { AddSymbol } from "./src/presentation/ui/AddSymbol";
+import { ImportSymbols } from "./src/presentation/ui/ImportSymbols";
 
 /**
  * 组合根：一份状态，两个形态。
@@ -67,22 +67,18 @@ function App() {
         <Sheet open={addOpen()} onOpenChange={(event) => addOpen.set(event.open)}>
           <SheetContent side="bottom">
             <SheetHeader>
-              <SheetTitle>{homeTab() === "dividend" ? "加进红利清单" : "加进自选"}</SheetTitle>
+              <SheetTitle>{homeTab() === "dividend" ? "导入季 K 买点" : "导入自选"}</SheetTitle>
             </SheetHeader>
             <View style={{ paddingTop: 12 }}>
-              <AddSymbol
-                add={homeTab() === "dividend" ? addDividend : addFavorite}
-                onAdded={(code) => {
-                  addOpen.set(false);
-                  if (homeTab() === "dividend") return;
-                  open(code);
-                }}
-                label={homeTab() === "dividend" ? "加入清单" : "收藏"}
-                placeholder={homeTab() === "dividend" ? "股票代码，如 600886" : "股票代码，如 600036"}
+              <ImportSymbols
+                run={(text, onProgress) =>
+                  homeTab() === "dividend" ? importDividends(text, onProgress) : importFavorites(text, onProgress)
+                }
+                onClose={() => addOpen.set(false)}
                 hint={
                   homeTab() === "dividend"
-                    ? "季 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。"
-                    : "加进自选后，列表会按「离触发多近」排。"
+                    ? "季 K 的 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。一行一个代码，也可以粘贴一整段。"
+                    : "加进自选后，列表按「离触发多近」排。一行一个代码，也可以粘贴一整段。"
                 }
               />
             </View>

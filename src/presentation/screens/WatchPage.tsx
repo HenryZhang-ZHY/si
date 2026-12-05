@@ -171,10 +171,10 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
               <EmptyMedia variant="icon">
                 <Icon icon={Heart} size={24} tint={colors.mutedForeground} />
               </EmptyMedia>
-              <EmptyTitle>还没有收藏</EmptyTitle>
-              <EmptyDescription>收藏几只股票，这里就会按「离触发多近」排好。</EmptyDescription>
+              <EmptyTitle>还没有自选</EmptyTitle>
+              <EmptyDescription>粘贴一批代码导进来，这里会按「离触发多近」排好。</EmptyDescription>
             </EmptyHeader>
-            <Button onPress={props.onAdd}>添加自选</Button>
+            <Button onPress={props.onAdd}>导入自选</Button>
           </Empty>
         }
       >
@@ -217,7 +217,7 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
               />
               <View class="flex-row items-baseline gap-1" style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
                 <Text class="text-sm font-semibold text-foreground">{row().name}</Text>
-                <If when={!props.compact()}>
+                <If when={!props.compact() && row().name !== row().code}>
                   <Text class="text-xs text-muted-foreground">{row().code}</Text>
                 </If>
               </View>

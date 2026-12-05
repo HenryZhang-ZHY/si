@@ -15,18 +15,12 @@ export interface Favorite {
   name: string;
 }
 
-/** 红利清单里的一只。 */
+/** 季 K 清单里的一只。 */
 export interface DividendEntry {
   code: string;
   name: string;
 }
 
-/** 添加一次的结果：成功给代码，失败给一句能显示的原因。 */
-export interface AddResult {
-  ok: boolean;
-  code: string;
-  reason?: string;
-}
 
 export type HomeTab = "watch" | "dividend";
 
@@ -156,7 +150,7 @@ export interface SymbolState {
   bars: Bar[];
 }
 
-/** 红利清单里的一行现在该显示什么。 */
+/** 季 K 清单里的一行现在该显示什么。 */
 export interface DividendState {
   code: string;
   name: string;

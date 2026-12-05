@@ -3,7 +3,7 @@ import { safeArea } from "nsh";
 import { Heart, Icon, Leaf, Plus } from "@/lib/ui/icons";
 import { colors } from "@/lib/ui/theme";
 
-/** 底部标签栏：拇指够得到的三格——自选、红利买点、添加。 */
+/** 底部标签栏：拇指够得到的三格——自选、季 K 买点、添加。 */
 export function TabBar(props: {
   tab: () => "watch" | "dividend";
   onTab: (tab: "watch" | "dividend") => void;
@@ -45,7 +45,7 @@ export function TabBar(props: {
           class="flex-1 items-center gap-1"
           onPress={() => props.onTab("dividend")}
           role="tab"
-          accessibilityLabel="红利买点"
+          accessibilityLabel="季 K 买点"
           style={{ paddingTop: 2, paddingBottom: 2 }}
         >
           <Icon
@@ -57,7 +57,7 @@ export function TabBar(props: {
             class={props.tab() === "dividend" ? "text-xs font-medium" : "text-xs"}
             style={{ color: props.tab() === "dividend" ? colors.foreground : colors.mutedForeground }}
           >
-            红利买点
+            季 K 买点
           </Text>
         </View>
 
