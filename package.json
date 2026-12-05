@@ -1,6 +1,6 @@
 {
   "name": "si",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "description": "si — 红利股季线买点 + 均线背离盯盘工具（Native Shell + stock-sdk + shadcn-nsh）",
   "license": "MIT",
@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "nsh run .",
     "test": "nsh test .",
-    "check": "nsh check",
+    "check": "nsh check && node tools/check-layers.mjs",
     "package:android": "nsh package . --target android --abi arm64-v8a",
     "package:windows": "nsh package . --target windows",
     "package:macos": "nsh package . --target macos",
