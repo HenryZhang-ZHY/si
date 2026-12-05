@@ -229,10 +229,10 @@ npx shadcn-nsh@latest diff                    # 看自己改过哪些
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `si-*-arm64.apk`（约 51 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
-| Windows | `si-windows.zip`（15.2 MB） | 解压后运行 `si\si.exe`，Windows 10 1809+ |
-| macOS | `si-macos.zip`（14.3 MB） | 解压得到 `si.app`，需要 macOS 14+；ad-hoc 签名，首次打开要右键「打开」或 `xattr -dr com.apple.quarantine si.app` |
-| Linux | `si-linux.tar.gz`（24.3 MB） | 解压后运行 `si/si`，需要 GTK 4.14+（Ubuntu 24.04 及以上） |
+| Android | `si-*-arm64.apk`（约 22 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；旧的 32 位 / armeabi-v7a 设备不再支持 |
+| Windows | `si-windows.zip`（10.8 MB） | 解压后运行 `si\si.exe`，Windows 10 1809+ |
+| macOS | `si-macos.zip`（8.9 MB） | 解压得到 `si.app`，需要 macOS 14+；ad-hoc 签名，首次打开要右键「打开」或 `xattr -dr com.apple.quarantine si.app` |
+| Linux | `si-linux.tar.gz`（24.1 MB） | 解压后运行 `si/si`，需要 GTK 4.14+（Ubuntu 24.04 及以上） |
 | Web | https://henryzhang-zhy.github.io/si/ | 浏览器直接开（Safari 16.4+ / Chrome 97+ / Firefox 108+） |
 
 Android 装到手机：
