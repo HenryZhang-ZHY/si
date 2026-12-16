@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="32%" cy="18%" r="95%">
+      <stop offset="0%" stop-color="#1c2633"/>
+      <stop offset="48%" stop-color="#0e131a"/>
+      <stop offset="100%" stop-color="#07090d"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#d9b36c" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#d9b36c" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#d9b36c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ivory" gradientUnits="userSpaceOnUse" x1="260" y1="270" x2="800" y2="760">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="55%" stop-color="#eee1c8"/>
+      <stop offset="100%" stop-color="#cfbd9a"/>
+    </linearGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="664" y1="232" x2="784" y2="352">
+      <stop offset="0%" stop-color="#ffe6b0"/>
+      <stop offset="50%" stop-color="#e4bd70"/>
+      <stop offset="100%" stop-color="#b98a42"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="26" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <g transform="translate(0 18)" filter="url(#soft)">
+    <path d="M 612 372
+             C 576 310, 474 284, 390 316
+             C 310 346, 280 426, 350 480
+             C 392 512, 474 522, 532 552
+             C 618 598, 622 690, 542 728
+             C 458 768, 334 748, 274 676"
+          fill="none" stroke="url(#ivory)" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 724 430 L 724 704" fill="none" stroke="url(#ivory)" stroke-width="78" stroke-linecap="round"/>
+    <path d="M 724 232 C 757 232 784 260 784 292 C 784 324 757 352 724 352 C 691 352 664 324 664 292 C 664 260 691 232 724 232 Z" fill="url(#gold)"/>
+  </g>
+</svg>

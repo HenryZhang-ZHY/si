@@ -1,409 +1,65 @@
 # si
 
-> **si** 取自《聪明的投资者》（The Intelligent Investor）—— 名字是那个缩写，做的事也照那句老话：
-> 先看买点，再看风险，别追高。
+> **si** 取自《聪明的投资者》（*The Intelligent Investor*）—— 先看买点，再看风险，别追高。
 
-一个 A 股盯盘小工具：
+一个 A 股盯盘小工具，用 **季 K 的 MA10** 找红利股买点，用 **均线背离状态机** 跟踪日线预警与确认信号。
+Native Shell（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/stock-sdk) 取行情，[shadcn-nsh](https://shadcn-nsh.aning.dev/) 做设计系统；只发手机（Android）和浏览器两个形态，宽窗口自动切两栏布局。
 
-- **季 K 买点**：用**季 K 的 MA10** 找优质红利股的买点——收盘跌到季线以下就是买点区间，并告诉你现价相对它偏离多少；
-- **均线背离**：用日 K 按你设定的 MA 天数（10/20/50/200…）判断「均线背离」，并把预警低点、确认信号画在 K 线上；
-- **自选**：收藏几只，打开就能看到它们现在有没有预警。
+<p>
+  <img src="docs/shots/mobile-watch.png" width="240" alt="手机自选页" />
+  <img src="docs/shots/mobile-dividend.png" width="240" alt="手机季 K 买点页" />
+  <img src="docs/shots/mobile-detail.png" width="240" alt="手机个股详情页" />
+</p>
 
-[Native Shell](https://nsh.dev)（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/stock-sdk) 取行情，
-[shadcn-nsh](https://shadcn-nsh.aning.dev/) 做组件。只发**手机（Android）**和**浏览器**两个形态；宽窗口（平板、浏览器）用两栏，窄窗口用底部标签栏。
+## 能做什么
 
-## 安装
+- **自选**：把常看的代码粘进来，按「离触发多近」排序，一眼看出待确认、已确认和距触发幅度。
+- **季 K 买点**：按季线 MA10 算偏离，低于季线的排在最前面，买点区一眼可见。
+- **个股详情**：报价、每条均线的状态与距离、可拖动读数的日 K 与均线图、季线结论、背离信号和规则说明。
+- **数据始终跟随两张清单**：无论是自选还是季 K 买点里的股票，打开 App、下拉刷新或点刷新都会更新日线和季线，不需要先收藏。
+- **手机 / 宽屏各自原生**：手机用系统页头 + 底部两个标签页（自选 / 季 K 买点）；平板和桌面浏览器用左侧栏 + 宽内容区。
 
-| 想怎么用 | 怎么装 |
+## 下载与安装
+
+| 平台 | 获取方式 |
 | --- | --- |
-| 手机（Android 8+，arm64） | [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest) 下 `si-*-arm64.apk`，或 `adb install -r` |
-| 浏览器 | https://henryzhang-zhy.github.io/si/ |
-| 从源码跑 | `npm install && nsh run .`（见「跑起来」） |
+| Android（arm64，Android 8+） | 从 [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest) 下载 `si-<version>-arm64.apk` |
+| Web | https://henryzhang-zhy.github.io/si/ |
 
-文件清单和各自的系统要求见下面的「下载」。
+更细的安装、从源码运行和首次上手见 [docs/getting-started.md](docs/getting-started.md)。
 
-首次启动是空的：点页面右上角的 **+**（宽窗口在侧栏底部「添加代码」）把常看的代码粘进去，应用不替你选股票。
+> 从 0.5.0 起 Android 包使用固定发布签名，以后新版本可以直接覆盖安装并保留数据。0.4.0 及更早版本使用临时调试签名，升级到 0.5.0 时需要最后卸载一次；详见 [docs/release.md](docs/release.md)。
 
-> 下面几张截图还是 0.1.2 的界面；现在的自选是密集表、季 K 买点是一条 0 线，下次发版一起重截。
+## 三分钟上手
 
-## 自选与批量导入
+1. 打开 App，点页头右上角的 **+**，把代码或一整段列表粘进去（一行一个，也支持 markdown、表格、带名称的列表），导入到「自选」。
+2. 切到底部「季 K 买点」，再点 **+** 导入红利候选池，低于季线 MA10 的股票会排在「在季线下方」。
+3. 点任意一行进入个股页：看均线状态、拖动 K 线读数；「设置」里可以增删均线，「怎么算的」里可以关掉「回到 MA 上方作废」。
+4. 列表下拉刷新或点刷新按钮，即可重新拉取行情；断网或接口失败时保留上次缓存并标出失败状态。
 
-- 列表是密集表：`名称 / 现价 / 涨跌 / 状态 / 距触发`，一屏十二行左右；上面两档筛选：`全部 N` / `要看的 M`。
-- 排序：待确认在前、已确认其后、均线上方垫底；同组内按「离触发多近」从近到远。
-- 状态三种：`待确认`（琥珀，收盘破了 MA、等跌破那天的低点）、`已确认`（墨色，低点已破、信号出过）、`均线上方`（灰，没有要盯的位）。
-- `距触发` 一列：待确认是「再跌几个点」，已确认是「已经破几个点」，均线上方是「离最近的 MA 还有几个点」。
-- **批量导入**：点页面右上角的 **+**（手机在页头、宽窗口在侧栏底部「添加代码」），整段粘进去就行——只认 **6 位数字**，
-  别的字（分组、名字、markdown 的 `-`、表格、`sh`/`.SH` 前后缀、日期涨跌幅）一律忽略：
+完整说明见 [docs/usage.md](docs/usage.md)。
 
-  ```text
-  - 银行
-      - 601939 建设银行
-      - 601398 工商银行
-  ```
+## 文档
 
-  页面上实时显示「识别到 N 个代码」，`导入 N 只` 一次拉完，逐只显示成功/失败，失败的写原因。
-  已经在清单里的自动跳过，不算失败；导入并发（一次三只），一只失败不影响其他只。
-- 装好之后清单是空的：不预置任何股票，第一屏就是「导入自选 / 导入季 K 买点」。
-- 收藏存在 `nsh/storage`（键 `ma.favorites.v1`），重开 App 还在；MA 天数和「回到 MA 上方作废」也一起存了。
+文档按「先能用，再理解，再开发」组织；不确定从哪看，从 [docs/README.md](docs/README.md) 开始。
 
-两个平台的导航按各自的习惯来：
-
-| | 宽窗口（平板 / 浏览器） | 手机 |
-| --- | --- | --- |
-| 导航 | 左侧 `Sidebar`：自选 / 季 K 买点 + 底部「添加代码」 | 底部两个标签：自选 / 季 K 买点；「添加」在页头右上角 + |
-| 打开一只票 | 点列表行，右边换成个股页，顶部面包屑回列表 | 点列表行推入个股页，系统返回键 / 手势 / 头部返回都能回 |
-| 内容宽度 | 收到 960 居中 | 通栏，左右 16 |
-| 个股页 | 报价 + 三行均线状态 + K 线 + 折叠的信号/规则/数据 | 同一套，只是更窄 |
-
-窗口宽度小于 760 自动切到手机形态；浏览器里把窗口拖窄就能看到。
-
-## 季 K 买点（季 K 的 MA10）
-
-把**季 K 的 MA10** 当优质红利股的买入点——收盘跌到它下面就是买点区间。这一屏把它算出来：
-
-![季 K 买点](docs/shots/dividend.png)
-
-手机上是底部标签栏的「季 K 买点」：
-
-![手机上的季 K 买点](docs/shots/dividend-mobile.png)
-
-- **季 MA10** = 最近 10 个季度收盘价的均值（约 2 年半）。季 K 由月线聚合成：季度开盘取首月开盘、收盘取末月收盘、高低取区间极值。
-- **偏离** =（最新价 − 季 MA10）/ 季 MA10。`低于 9.9%` 表示现价比季 MA10 低 9.9%，在买点区间；`高于 3.5%` 表示高出 3.5%。
-- 列表**按偏离从低到高排**，越靠上越接近/越低于买点；顶部一行是「共 N 只 · 低于季线 M 只」。
-- 数据是**月线**（一只约 200 行）聚合的，不是日线，所以一屏 20 多只也拉得动；打开个股页时用日线再聚合一次，数字一致。
-- 清单是内置的常见高股息 A 股（银行 / 电力 / 煤炭 / 石化 / 高速 / 家电 / 白酒），可以自己增删，存在 `ma.dividend.v1`。
-  它只是候选池，不是「优质」评级——真要筛优质，还得看分红连续性、股息率、自由现金流，这些 stock-sdk 能取到分红数据（`sdk.fund.dividendList` / `sdk.reference.dividendDetail`），后续可以接。
-
-个股页在 K 线下面也显示同一条结论：`季 MA10 5.97 · 高于 31.5% · 2026Q4`，低于季线时多一枚 `买点区` 标签。
-
-实测抽查（2026-11-27 收盘）：
-
-| 股票 | 最新价 | 季 MA10 | 偏离 | 状态 |
-| --- | --- | --- | --- | --- |
-| 大秦铁路 601006 | 4.91 | 5.45 | −9.9% | 低于季线（买点区间） |
-| 海尔智家 600690 | 22.05 | 23.63 | −6.7% | 低于季线（买点区间） |
-| 中国石化 600028 | 5.74 | 5.55 | +3.5% | 高于季线 |
-| 农业银行 601288 | 7.86 | 5.97 | +31.5% | 高于季线 |
-
-（数字另外用一段独立脚本从月线重算过，和界面一致。）
-## 我理解的规则
-
-> 1. 单次收盘于设定的 MA 下方并不算背离
-> 2. 直到第二次收盘于首次收盘于 MA 下方当天的盘中低点才算背离，给出信号
-
-代码里落成一台三状态机（每根日线推进一次，`src/domain/divergence.ts`）：
-
-| 状态 | 含义 | 转移 |
-| --- | --- | --- |
-| `above` | 收盘 ≥ MA | 收盘 < MA → `armed`，**记住当天的盘中低点 `low`** |
-| `armed` | 已收盘跌破 MA，但只有一次，**还不算背离** | 收盘 < `low` → 出信号，`confirmed`；收盘 ≥ MA → 回 `above`（作废） |
-| `confirmed` | 已经出过信号 | 收盘 ≥ MA → `above`，才会开始下一次预警 |
-
-所以「第二次收盘于首次…当天的盘中低点」= 预警日之后**任意一天**收盘严格低于预警日的 `low`。
-触发日是「出信号」那天，不是预警日。
-
-两个规则里没写、我按常规定的补充（都可改）：
-
-1. **回到 MA 上方就作废**：预警之后如果先收盘回到 MA 上方，这次预警作废，等下一次跌破 MA 重新记低点。
-   界面上「回到 MA 上方作废」开关可以关掉，关掉后预警一直挂着，直到收盘跌破低点。
-2. **同一次下跌不重复报**：出信号后必须先回到 MA 上方，才可能开始新的预警，避免连续跌破时报一串信号。
-
-以下几个细节也按字面实现：比较用**严格小于**（收盘正好等于低点不算破位）；关键位是**盘中最低价**，不是收盘价；
-MA 窗口不足时不出结论。
-
-## K 线图
-
-个股页（`601288`）长这样——报价、三行均线状态、K 线、折叠的信号与规则：
-
-![个股页](docs/shots/601288.png)
-
-图上把整条判定过程画出来了：
-
-- **蜡烛**：红涨绿跌（A 股习惯），带上影线/下影线。
-- **均线**：每条配置的 MA 一条线，颜色固定（改配置不会互相串色）。
-- **虚线 = 关键位**：从「首次跌破当天」一直画到「被跌破那天」；还在等的那次是半透明的，会一直拉到最新一根。
-- **空心圆 = 预警日低点**，**菱形 = 确认信号**（收盘跌破该低点的那根）。
-- **虚线水平线 = 最新收盘**，右侧带价格。
-- **按住拖动**可看任意一天的 OHLC、涨跌幅和当天各条 MA 的值，十字线跟着走。
-- 右上角可切 60 / 120 / 250 个交易日。
-
-![招商银行 600036 两条均线待确认](docs/shots/600036-armed.png)
-
-> **NSH 有 K 线组件吗？** 没有现成的蜡烛图组件。NSH 里跟图表有关的就两个：
-> `nsh/base/plot` 的 `Plot`（Line / Area / Bar / Rule / Dot / Cell / Grid / Pie… 这些 mark，适合折线、柱状、饼图）
-> 和 `Canvas`（原生 2D 绘图：路径、填充、文字、图片、渐变）。
-> 所以这里用 `Canvas` 手绘蜡烛图（`src/ui/KLineChart.tsx`，约 250 行），
-> 好处是影线、虚位、标记点、十字线都能精确控制，而且 Canvas 记录一次由平台原生回放，
-> 数据变了（信号 / MA 配置 / 窗口宽度）会自动重画。
-
-## MA 设置
-
-- 顶部一排标签就是当前生效的均线，点 `×` 删掉一条。
-- 均线设置里输入天数，回车或点「添加」即加上（`2–500`，最多 6 条），也可以一次填多个，如 `30 60`。
-- 改完立刻重算：卡片、K 线、信号表同时更新，不需要重新请求网络。
-
-`601288` 的 3972 根日线（2010-07-15 起，前复权）跑下来：
-
-| 均线 | 当前状态 | 最近一次信号 | 累计 |
-| --- | --- | --- | --- |
-| MA10 | MA 上方（+0.94%） | 2026-11-05：收 7.25 破 7.26（11-04 低点） | 163 次 |
-| MA20 | MA 上方（+3.89%） | 2026-06-25：收 6.12 破 6.20 | 116 次 |
-| MA50 | MA 上方（+8.49%） | 2026-06-17：收 6.40 破 6.46 | 64 次 |
-| MA200 | MA 上方（+18.36%） | 2026-08-04：收 6.48 破 6.59 | 30 次 |
-
-信号表里「首次跌破 / 关键低点 / 触发收盘 / 间隔」四列就是这条规则的完整证据：
-
-| 触发日 | 均线 | 首次跌破 | 关键低点 | 触发收盘 | 幅度 | 间隔 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-05 | MA10 | 11-04 | 7.26 | 7.25 | -0.14% | 1 日 |
-| 2026-09-18 | MA10 | 09-15 | 6.75 | 6.68 | -1.04% | 3 日 |
-| 2026-09-08 | MA10 | 09-07 | 6.66 | 6.63 | -0.45% | 1 日 |
-| 2026-08-05 | MA10 | 08-04 | 6.48 | 6.35 | -2.01% | 1 日 |
-| 2026-08-04 | MA200 | 07-31 | 6.59 | 6.48 | -1.67% | 2 日 |
-| 2026-06-25 | MA20 | 06-24 | 6.20 | 6.12 | -1.29% | 1 日 |
-
-## 跑起来
-
-需要两样东西：[nsh](https://nsh.dev/docs/installation)（编译器 + 运行时，**0.8.x**，`nsh.json` 里写着 `>=0.8, <0.9`）和 Node.js（只为装 stock-sdk）。
-
-```bash
-git clone https://github.com/HenryZhang-ZHY/si.git && cd si
-npm install          # stock-sdk（shadcn-nsh 的组件已经在仓库里，不用再跑 CLI）
-
-nsh run .            # 本机窗口（开发用，改代码热更新）
-nsh run . --target android   # 装到手机 / 模拟器上开发调试
-nsh run . --target web
-nsh test .           # 单测 72 个（领域规则 / 用例 / 读模型 / 摘要 / 导入）
-npm run check        # 类型检查 + 分层守卫
-npm run package:android   # 打 arm64 的 apk（就是发版那个）
-npm run package:web       # 打静态站（GitHub Pages 用）
-```
-
-界面上：
-
-- 页头右上角 **+** 里填代码 → `收藏`。支持 `601288` / `sh601288` / `601288.SH`。加到自选或季 K 清单里的股票，无论是否收藏，打开 App / 下拉刷新 / 刷新按钮都会更新它的日线和季线数据。
-- 个股页顶部标签改 **MA 天数**（默认 `10,20,50,200`）；右上角 ♥ 收藏、↻ 刷新。
-- 右侧「回到 MA 上方作废」开关切换上面补充规则 1。
-- K 线上按住拖动看当天数值；右上角切显示区间。
-- 快捷键 Ctrl/⌘+B 折叠侧栏（`SidebarProvider` 自带）。
-
-## 界面组件：shadcn-nsh
-
-界面不是手搓的，用的是 [shadcn-nsh](https://shadcn-nsh.aning.dev/)（`shadcn/ui` 那套「复制进项目、组件归你」的模型，
-但画的是 NSH 原生视图，不是 DOM）。用它的 CLI 装，组件源码直接落在 `components/ui/`、`lib/ui/`：
-
-```bash
-npx shadcn-nsh@latest init --theme shadcn    # 写 theme.json + lib/ui/theme.ts，给 nsh.json 加 theme 和 @/ 别名
-npx shadcn-nsh@latest add sidebar nav-stack card empty item button input badge separator skeleton
-npx shadcn-nsh@latest diff                    # 看自己改过哪些
-```
-
-用到的组件和各自的角色：
-
-| 组件 | 用在哪 |
+| 想了解 | 文档 |
 | --- | --- |
-| `Sidebar`（`SidebarProvider` / `SidebarInset` / `SidebarMenu…`） | 宽窗口左侧栏：自选 / 季 K 买点入口、底部导入；Ctrl+B 折叠、窄屏自动变 sheet |
-| `NavStack` + `NavPage` | 手机导航：首页为根、个股页推入，宽窗口自动画带返回的头部 |
-| `Item` / `ItemGroup` / `ItemContent` / `ItemActions` | 首页收藏行 |
-| `Badge` | 行内 `待确认 N` / `已确认 N`（`tone="warning"` / `"destructive"`） |
-| `Empty` | 没有收藏时的空状态 |
-| `Card` | 个股页的 K 线卡、信号卡、规则卡 |
-| `Button` / `IconButton` / `Input` | 添加、收藏、刷新、MA 输入 |
-| `Skeleton` / `Separator` | 备用（行骨架、分隔线） |
-| `lib/ui/icons` 的 `Icon` | 图标（`Heart` `Plus` `CircleX` `Replace` `PanelLeft`…），lucide 同款 `IconNode` |
-| `lib/ui/theme` 的 `colors` / `toneColor` | 颜色一律从主题读，换主题整站跟着变 |
+| 下载、安装、从源码跑起来 | [docs/getting-started.md](docs/getting-started.md) |
+| 两页清单、批量导入、个股页、图表、均线设置 | [docs/usage.md](docs/usage.md) |
+| 背离状态机、季 MA10、距离与排序规则 | [docs/rules.md](docs/rules.md) |
+| 行情来源、刷新策略、缓存与本地存储 | [docs/data.md](docs/data.md) |
+| DDD + Clean Architecture 分层与依赖规则 | [docs/architecture.md](docs/architecture.md) |
+| 开发、测试、组件与主题、工具、图标生成 | [docs/development.md](docs/development.md) |
+| 版本号、tag、发布流程、Android 签名与更新兼容 | [docs/release.md](docs/release.md) |
+| 视觉语言、移动端交互、图标设计 | [docs/design.md](docs/design.md) |
 
-主题选的 `shadcn`（neutral 黑白），`theme.json` 里就是 shadcn 那套 token；`nsh.json` 指向它，
-所以 `bg-card` / `text-muted-foreground` / `rounded-(--radius)` 这些类名在 App 自己的代码里也能用。
-想换风格不用改代码：`npx shadcn-nsh@latest add theme-apple` 之后 `selectTheme(apple)`，
-或者直接 `init --theme material` 重选。
+## 数据与声明
 
-> 组件里的行为（键盘、焦点、无障碍、返回手势）都来自 `nsh/base`，shadcn-nsh 只加外观，
-> 所以 `NavStack` 的返回、`Sidebar` 的 ⌘/Ctrl+B 都是平台原生的，不用自己写。
+- 行情来自腾讯 / 东方财富公开接口，有延迟，**仅作研究，不构成投资建议**。
+- 所有清单和设置只存在本机（NSH Storage / 浏览器 localStorage），没有账号和后端。
+- 应用图标以 `assets/icon.svg` 为源稿，`icon.png` 由 `tools/make_icon.py` 生成。
 
-## 下载
+## License
 
-每个版本都在 [Releases](https://github.com/HenryZhang-ZHY/si/releases) 上：
-
-| 平台 | 文件 | 说明 |
-| --- | --- | --- |
-| Android | `si-*-arm64.apk`（约 22 MB） | **只发 arm64**（arm64-v8a），Android 8（API 26）以上；不发桌面安装包 |
-| Web | https://henryzhang-zhy.github.io/si/ | 浏览器直接开（Safari 16.4+ / Chrome 97+ / Firefox 108+） |
-
-Android 装到手机：
-
-```bash
-# USB 连着、开了 USB 调试
-adb install -r si-0.4.0-arm64.apk
-```
-
-或者把 apk 传到手机（微信 / 网盘 / 数据线），点开安装，第一次要允许「安装未知应用」。
-包名 `dev.si.madivergence`，用 debug key 签名（侧载够用；上架要自己生成 keystore）。
-
-自己重打：
-
-```bash
-npm run package:android     # = nsh package . --target android --abi arm64-v8a
-nsh package . --target android --run   # 打完直接装到连着的设备并启动
-```
-
-产物在 `.nsh/out/si.apk`（或 `-o` 指定的目录）。
-
-> Android 包没装 NDK，用的是 NSH 预制的运行时（带全部原生能力），所以 20 多 MB 偏大。
-> `sdkmanager "ndk;<version>"` 装好 NDK 后，`nsh package` 会按 app 实际用到的能力裁剪运行时，包会小很多。
-
-## Web 版与 GitHub Pages
-
-两个 workflow：
-
-- **[pages.yml](.github/workflows/pages.yml)**：push 到 `main` 就打 web 包并发到 GitHub Pages（https://henryzhang-zhy.github.io/si/）。
-- **[release.yml](.github/workflows/release.yml)**：推一个 `v*` tag，打一个 arm64 的 APK 挂到这个 tag 的 release 上（桌面三个平台不再发包）。
-
-本机打 web 包看效果：
-
-```bash
-npm run package:web            # 输出 dist/web/si
-npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-src 'self' 'wasm-unsafe-eval' blob: 'unsafe-inline'
-```
-
-> Web 版的行情走浏览器那侧的 JSONP（stock-sdk 自带），所以和原生一样能取到数据，不需要后端代理。
-> 存储用浏览器 `localStorage`，按 app id 加前缀（`dev.si.madivergence`），同源的其他应用/页面互不影响。
-
-![手机首页](docs/shots/android-home.png)
-
-![手机个股页](docs/shots/android-detail.png)
-
-移动端做了这些适配：
-
-- 宽度 < 760 就切手机形态：页头显示当前标签名 + 添加入口、个股页显示返回和中文名、底部两个标签（自选 / 季 K 买点）带选中态和提示数、列表通栏、内容左右 16。
-- 顶部按 `safeArea` 留状态栏，滚动时状态栏区域有一层实色背景，不会透出下面的内容。
-- 状态栏深色图标（`nsh.json` 的 `statusBar`），启动屏背景和 App 背景同色，点图标到出画面不闪。
-- K 线在小屏上高度 200、日期标签自动变少；手指在图上拖动可以看图上的数值，竖向滑动还是滚页面。
-- 时间轴要用 `Intl`，NSH 只带设备时区 + `nsh.json` 里 `timeZones` 列的时区，所以补了 `"timeZones": ["Asia/Shanghai"]`
-  —— 不加的话 stock-sdk 在 Android 上会报 `Invalid time zone specified: Asia/Shanghai`。
-
-## 代码结构
-
-按 **DDD + Clean Architecture** 组织：依赖只许从外往里指，`domain` / `application` 连 `nsh` 和 `stock-sdk` 都不 import。
-`node tools/check-layers.mjs` 守着这条线（44 个源文件）。详细说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
-
-```
-App.tsx                         组合根：一个 Window、一份状态、两个形态；挂载前 configureStore
-components/ui/*, lib/ui/*       shadcn-nsh 的组件和主题（CLI 装进来的，源码归项目所有）
-theme.json                      主题 token（shadcn neutral），nsh.json 指向它
-
-src/domain/                     领域层：实体、值对象、领域规则，零框架依赖
-  bar.ts / sma.ts               日线与均线计算
-  divergence.ts                 ★ 状态机：预警 / 确认 / 上行，analyzeMa / analyzeAll / recentSignals
-  quarterly.ts                  ★ 季 K：月线折季度、季 MA、偏离
-  chart.ts                      图要画什么：窗口、区间、虚线和标记（不含颜色）
-  distance.ts                   ★ 距离：还差多少触发、破多深、离均线多远
-  ma-periods.ts                 均线天数值对象：解析、增删、2–500、最多 6 条
-  symbol-code.ts                股票代码值对象与粘贴文本解析
-  symbol-name.ts                名称可信度规则（接口 > 收藏 > 缓存 > 季 K > 代码）
-  analysis-settings.ts          分析设置值对象（均线 + 回到 MA 上方作废）
-  watchlist.ts                  自选 / 季 K 清单领域模型：增删、改名、在跟代码合集
-
-src/application/                应用层：用例编排 + 端口，不碰 nsh
-  use-cases/                    用例：workspace 启动恢复、symbols 行情刷新（同代码串行锁）、
-                                imports 批量导入、watchlists 清单操作（串行队列）、settings 设置
-  ports/                        驱动端口：MarketGateway、Summary/Watchlist/Settings Repository
-  summarise.ts                  ★ 一次拉取 → 一份摘要（纯函数，接口没给的字段沿用旧值）
-  import.ts                     并发池、去重等纯辅助
-  dto.ts                        用例进出数据与缓存摘要形状
-
-src/infrastructure/             适配器，唯一知道外部世界长什么样的地方
-  stock-market-gateway.ts       MarketGateway ← stock-sdk：日线、月线、名称/资金流，两次重试
-  nsh-storage.ts                三个 Repository ← NSH Storage：键名、JSON、版本、坏数据兜底
-
-src/presentation/               表现层：界面 + 信号 + 展示读模型
-  state/store.ts                ★ 信号 + 调用注入的用例；不 import 容器 / 基础设施
-  state/selectors.ts            从信号读状态（nameOf / symbolView / dividendView）
-  state/view-models.ts          ★ 缓存 + 新数据 + 请求状态 → 屏幕只读模型（纯函数）
-  state/route.ts                现在在哪一屏
-  shells/mobile-shell.tsx       页头 + 底部标签栏 + NavStack
-  shells/wide-shell.tsx         宽窗口：侧栏 + 一栏内容
-  shells/home-switch.tsx        列表那一屏切自选 / 季 K 买点
-  screens/WatchPage.tsx         自选：卡片行（筛选 / 状态 / 距触发）
-  screens/DividendPage.tsx      季 K 买点：一条共用的 0 线
-  screens/SymbolPage.tsx        个股：报价 / 均线状态 / K 线 / 折叠证据
-  ui/KLineChart.tsx             Canvas 蜡烛图 + 拖动读数
-  ui/DistanceGauge.tsx          一条刻度：● 现价，｜ 关键位
-  ui/TabBar.tsx                 手机底部两个标签（自选 / 季 K 买点）
-  ui/ImportSymbols.tsx          批量导入：一行一个代码，失败的逐条列出
-  format.ts                     价格 / 百分比 / 日期 / 金额怎么写
-  palette.ts                    涨跌色与状态色（全 app 唯一写死颜色的地方）
-
-src/app/container.ts            组合根：把 infrastructure 接到 application 的端口上
-tools/check-layers.mjs          分层守卫（含 domain/application 禁框架依赖检查）
-```
-
-数据流：`hydrate()` 先读摘要铺屏 → 对自选和季 K 清单里的所有代码（不只自选）拉日线、压成摘要、落盘，
-季 K 清单再拉月线 → 信号更新 → `selectors.ts` + `view-models.ts` 把「缓存 + 新数据 + 请求状态」揉成只读模型给页面。
-改 MA 设置只是让 `resolveSymbolState` 重算一次，行情不用重拉。
-
-## 本地存储
-
-没有后端。收藏、红利清单、MA 天数、「回到 MA 上方作废」开关，全部存在 **NSH 自带的 key-value 存储**里
-（`nsh/storage`），API 就是 `Storage.getItem / setItem / removeItem`，值只能是字符串，单应用上限 5 MB：
-
-| 平台 | 存储在哪 |
-| --- | --- |
-| Android | 应用私有目录（`filesDir`）下的 `storage.json` |
-| Web | 浏览器 `localStorage` |
-
-Android 是引擎的 `FileStorage`：所有键值存成一个 JSON 对象，改动后整份重写（先写临时文件再原子替换），
-所以写崩了只会留旧版或新版，不会留半份。Web 是 `localStorage`，键名前缀是 app id，所以同一个域下多个应用互不干扰。
-
-用到的键：
-
-| 键 | 内容 |
-| --- | --- |
-| `ma.favorites.v1` | 自选列表 `[{ code, name }]` |
-| `ma.dividend.v1` | 季 K 买点清单 |
-| `ma.periods.v1` | 均线天数 `[10, 20, 50, 200]` |
-| `ma.cancelReclaim.v1` | 「回到 MA 上方作废」开关 |
-| `ma.homeTab.v1` | 上次停在「自选」还是「季 K 买点」 |
-| `ma.cache.v2.<code>` | 一只股票的行情摘要（见下） |
-
-### 缓存：先画出来，再更新
-
-行情数据不再「每次启动重新拉、拉到之前空白」。`src/application/summarise.ts` + `src/infrastructure/nsh-storage.ts` 给每只股票存一份摘要：
-
-```
-{ code, name, price, changePercent, mainNet, mainNetRatio,
-  firstDate, lastDate, loadedAt, fetchedAt, periods,
-  ma: [{ ma, phase, maValue, close, distancePercent, keyLevel,
-         armedDate, lastSignalDate, lastBreachPercent, signalCount }],
-  quarter: { ma, deviation, lastQuarter },
-  signals: [...最近 24 条], signalTotal,
-  bars: [...最后 320 根日线] }
-```
-
-- 打开 App：先读缓存铺满屏幕（名字、价格、涨跌幅、每条均线的状态和距离、季线），再让网络把新的盖上去；
-- 网络回来：重新算一遍摘要、写缓存，界面跟着信号自己刷新；
-- 网络挂了：**不擦屏**，继续显示缓存，时间戳停在上次成功那一刻；
-- 报价那次没回来：不拿 `null` 覆盖缓存里的涨跌幅和资金流，涨跌幅还能从最后两根日线自己算；
-- 名字永远不退回代码：接口 > 收藏名 > 缓存名 > 红利清单名。
-
-一只约 15 KB，十二只不到 200 KB，落在 5 MB 的上限里很宽松。
-
-## 数据来源与两个坑
-
-- 日线：`sdk.kline.cn(code, { period: "daily", adjust: "qfq" })`，默认前复权；失败重试一次。
-- 名称 / 主力净流入：`sdk.quotes.fundFlow([code])`。
-- **坑 1：`sdk.quotes.cn()` 在 NSH 里拿不到。** 腾讯行情接口返回 GBK，SDK 用 `new TextDecoder("gbk")` 解码，
-  而 NSH 运行时的 `TextDecoder` 只认 UTF-8，抛 `The encoding "gbk" is not supported`。
-  于是名称改从东财（UTF-8 JSON）的资金流接口拿，价格直接用最后一根日线的收盘价——
-  这样界面上的数字和算信号用的数字是同一个，不会一个实时价、一个收盘价。
-- **坑 2：前复权会让十几年前的价格变成负数**（农行分红多，`601288` 2010 年的前复权价是负的）。
-  算 MA 没问题（同一尺度），但看到负价格别惊讶；要贴交易所原始价就把 `market.ts` 里的 `adjust` 改成 `""` 或 `"hfq"`。
-
-数据来自腾讯 / 东方财富公开接口，有延迟，不适合高频。
-
-## 还没做的
-
-- 盘中实时触发（现在按收盘价判定，最后一天是当日最新价）
-- 信号推送（收藏页已经能列出多只标的的预警状态，还没做通知）
-- 信号胜率统计 / 回测（`stock-sdk/screener` 里有 `backtest`，可以用同一批信号直接接）
-- K 线缩放 / 平移（现在是固定区间的最近 N 根）
+MIT，见 [LICENSE](LICENSE)；第三方声明见 [NOTICE](NOTICE)。

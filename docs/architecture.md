@@ -1,6 +1,6 @@
 # 架构：DDD + Clean Architecture
 
-这个项目按 DDD（领域驱动设计）的思路划清业务边界，按 Clean Architecture（整洁架构）的依赖规则组织代码：
+这个项目按 DDD（领域驱动设计）划分业务边界，按 Clean Architecture（整洁架构）约束依赖方向：
 **依赖只许从外往里指，领域层和应用层不知道界面、存储和行情 SDK 的存在。**
 
 ```text
@@ -82,10 +82,26 @@ src/infrastructure/                   基础设施层（实现 application 的�
 同一只股票的日线和月线刷新在应用层用 per-code 串行锁保护，避免两份摘要互相覆盖；
 清单和设置的读改写也各自有串行队列，避免并发丢失更新。
 
+## DDD 概念映射
+
+- **值对象**：`SymbolCode`（`symbol-code.ts`）、`AnalysisSettings`（`analysis-settings.ts`）、均线周期规则（`ma-periods.ts`）、`QuarterBar`（`quarterly.ts`）。
+- **领域模型**：`WatchlistEntry` / `Watchlists`（`watchlist.ts`）及清单纯操作；`Bar`（`bar.ts`）、`ChartModel`（`chart.ts`）。
+- **领域服务**：`analyzeMa` / `analyzeAll` / `recentSignals`（背离状态机）、`toQuarterly` / `analyseQuarters`（季 K）、`fallToTrigger` / `breachDepth` / `nearestBelow`（距离）。
+- **应用用例**：恢复工作区、刷新个股、刷新季线、导入自选、导入季 K、增删清单、切换收藏、更新设置。
+- **端口 / 适配器**：`MarketGateway`、`SummaryRepository`、`WatchlistRepository`、`SettingsRepository` 定义在 `application/ports/`；`stock-sdk` 和 NSH Storage 只在 `infrastructure/` 实现。
+- **读模型**：`SymbolSummary` 是落盘的行情摘要（应用层装配）；`SymbolState` / `DividendState` 是展示层视图模型。
+
 ## 测试
 
 - **领域规则**：`src/domain/*.test.ts`，纯函数单测（背离状态机、季线、距离、周期、代码、清单、名字）。
-- **应用用例**：`src/application/use-cases/use-cases.test.ts`，用内存假仓储 + 假行情网关测试
-  restore / 刷新 / 导入 / 收藏 / 设置 / 并发顺序，不启动界面也不碰真实网络与存储。
+- **应用用例**：`src/application/use-cases/use-cases.test.ts`，用内存假仓储 + 假行情网关测试 restore / 刷新 / 导入 / 收藏 / 设置 / 并发顺序，不启动界面也不碰真实网络与存储。
 - **展示读模型**：`src/presentation/state/view-models.test.ts`，测缓存/实时/失败/设置变更下的显示结果。
 - 每次跑 `npm run check` 会先过 `nsh check` 再过 `node tools/check-layers.mjs` 的分层守卫。
+
+## 新增一个功能时
+
+1. 规则先放 `src/domain/` 并补领域测试；
+2. 需要网络/存储时在 `application/ports/` 定义端口，在 `application/use-cases/` 编排用例；
+3. 在 `infrastructure/` 实现端口，在 `src/app/container.ts` 接线；
+4. 表现层 `store.ts` 调用用例，`selectors.ts` / `view-models.ts` 生成只读模型，页面只渲染和分发事件；
+5. 跑 `nsh test .` 和 `npm run check`。

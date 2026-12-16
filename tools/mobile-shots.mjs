@@ -9,11 +9,16 @@ const outDir = process.argv[3] ?? ".nsh/shots";
 
 const CANDIDATES = [
   process.env.CHROME_PATH,
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   `${process.env.LOCALAPPDATA}\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe`,
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
 ].filter((path) => typeof path === "string" && existsSync(path));
 
-if (CANDIDATES.length === 0) throw new Error("no chrome executable found");
+if (CANDIDATES.length === 0) throw new Error("no chrome executable found; set CHROME_PATH to Chrome/Chromium");
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: CANDIDATES[0], headless: true });
