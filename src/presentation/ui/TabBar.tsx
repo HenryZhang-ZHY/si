@@ -1,7 +1,8 @@
 import { computed, safeArea, Text, View } from "nsh";
 import { Icon, Heart, Leaf, type IconNode } from "@/lib/ui/icons";
 import { colors, focusRing, font, stroke } from "@/lib/ui/theme";
-import { dividendList, dividendView, favorites, symbolView } from "../state/store";
+import { dividendList, favorites } from "../state/store";
+import { dividendView, symbolView } from "../state/selectors";
 import { ARMED, CONFIRMED } from "../palette";
 
 /** 自选里需要盯的只数：有待确认或已确认信号。 */

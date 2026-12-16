@@ -3,7 +3,8 @@ import { Window } from "nsh/desktop";
 import { createNavStack } from "@/components/ui/nav-stack";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { colors } from "@/lib/ui/theme";
-import { homeTab, hydrate, importDividends, importFavorites } from "./src/presentation/state/store";
+import { configureStore, homeTab, hydrate, importDividends, importFavorites } from "./src/presentation/state/store";
+import { createAppContainer } from "./src/app/container";
 import type { Route } from "./src/presentation/state/route";
 import { WideShell } from "./src/presentation/shells/wide-shell";
 import { MobileShell } from "./src/presentation/shells/mobile-shell";
@@ -103,4 +104,5 @@ function App() {
   );
 }
 
+configureStore(createAppContainer());
 mount(App);

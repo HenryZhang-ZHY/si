@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { onlyNewCodes, runPool, trackedCodesOf } from "./import";
+import { onlyNewCodes, runPool } from "./import";
 
 test("runPool: everything runs, results keep the input order", async () => {
   const out = await runPool([3, 1, 2], async (value) => {
@@ -47,12 +47,4 @@ test("onlyNewCodes: what is already listed is skipped, order kept", () => {
   expect(onlyNewCodes(["600036", "601398", "600900"], ["601398"])).toEqual(["600036", "600900"]);
   expect(onlyNewCodes(["600036"], [])).toEqual(["600036"]);
   expect(onlyNewCodes([], ["600036"])).toEqual([]);
-});
-
-test("trackedCodesOf: favorites and the dividend list are tracked together", () => {
-  const favorites = [{ code: "600036" }, { code: "601288" }];
-  const dividends = [{ code: "601006" }, { code: "601288" }];
-  expect(trackedCodesOf(favorites, dividends)).toEqual(["600036", "601288", "601006"]);
-  expect(trackedCodesOf([], dividends)).toEqual(["601006", "601288"]);
-  expect(trackedCodesOf()).toEqual([]);
 });

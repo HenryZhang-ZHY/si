@@ -1,3 +1,4 @@
+import type { AnalysisSettings } from "../domain/analysis-settings";
 import type { Bar } from "../domain/bar";
 import type { MaPhase } from "../domain/divergence";
 import type { QuarterBar } from "../domain/quarterly";
@@ -9,25 +10,10 @@ import type { QuarterBar } from "../domain/quarterly";
  * 不管它从哪个接口来、存到哪个键里，也不管屏幕上怎么排版。
  */
 
-/** 自选里的一只。 */
-export interface Favorite {
-  code: string;
-  name: string;
-}
-
-/** 季 K 清单里的一只。 */
-export interface DividendEntry {
-  code: string;
-  name: string;
-}
-
-
 export type HomeTab = "watch" | "dividend";
 
-/** 用户设置：看哪几条均线、预警要不要作废、上次停在哪一屏。 */
-export interface Settings {
-  periods: number[];
-  cancelOnReclaim: boolean;
+/** 用户设置：分析配置 + 上次停在哪个标签页（界面偏好）。 */
+export interface Settings extends AnalysisSettings {
   homeTab: HomeTab;
 }
 
@@ -124,41 +110,4 @@ export interface SymbolSummary {
   signalTotal: number;
   /** 日线尾巴，够画 250 天的图。 */
   bars: Bar[];
-}
-
-/** 一只股票现在该显示什么，和来源无关。 */
-export interface SymbolState {
-  code: string;
-  name: string;
-  price: number | null;
-  changePercent: number | null;
-  mainNet: number | null;
-  mainNetRatio: number | null;
-  lastDate: string;
-  firstDate: string;
-  loadedAt: string;
-  /** 屏幕上这批数来自缓存，网络还没回来。 */
-  fromCache: boolean;
-  /** 这次刷新失败了，屏幕上还是上一次的数。 */
-  failed: boolean;
-  /** 没有缓存也没有数据，真的在等。 */
-  loading: boolean;
-  ma: MaSummary[];
-  quarter: QuarterSummary | null;
-  signals: SignalSummary[];
-  signalTotal: number;
-  bars: Bar[];
-}
-
-/** 季 K 清单里的一行现在该显示什么。 */
-export interface DividendState {
-  code: string;
-  name: string;
-  price: number | null;
-  deviation: number | null;
-  ma: number | null;
-  quarter: string | null;
-  fromCache: boolean;
-  failed: boolean;
-  loading: boolean;
 }

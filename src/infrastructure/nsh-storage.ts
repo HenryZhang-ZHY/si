@@ -1,6 +1,11 @@
 import { Storage } from "nsh";
-import type { DividendEntry, Favorite, Settings, SymbolSummary } from "../application/dto";
-import type { SettingsStore, StoredSettings, SummaryStore } from "../application/ports";
+import type { Settings, SymbolSummary } from "../application/dto";
+import type {
+  SettingsRepository,
+  SummaryRepository,
+  WatchlistRepository,
+} from "../application/ports";
+import type { WatchlistEntry } from "../domain/watchlist";
 import { DEFAULT_MA_PERIODS, normalisePeriods } from "../domain/ma-periods";
 
 /**
@@ -53,22 +58,17 @@ async function writeRaw(key: string, value: string): Promise<void> {
   }
 }
 
-function toFavoriteList(value: unknown): Favorite[] | null {
-  if (!Array.isArray(value)) return null;
-  const list = value.filter(
-    (item): item is Favorite =>
-      typeof item === "object" && item !== null && typeof (item as Favorite).code === "string",
-  );
-  return list.length > 0 ? list : null;
-}
-
-function toDividendList(value: unknown): DividendEntry[] | null {
-  if (!Array.isArray(value)) return null;
-  const list = value.filter(
-    (item): item is DividendEntry =>
-      typeof item === "object" && item !== null && typeof (item as DividendEntry).code === "string",
-  );
-  return list.length > 0 ? list : null;
+function toEntryList(value: unknown): WatchlistEntry[] {
+  if (!Array.isArray(value)) return [];
+  const list: WatchlistEntry[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) continue;
+    const entry = item as Partial<WatchlistEntry>;
+    if (typeof entry.code !== "string" || entry.code === "") continue;
+    if (list.some((known) => known.code === entry.code)) continue;
+    list.push({ code: entry.code, name: typeof entry.name === "string" ? entry.name : entry.code });
+  }
+  return list;
 }
 
 /** 存下来的摘要：版本对、代码对、字段齐，才算数。 */
@@ -82,7 +82,7 @@ function parseSummary(raw: unknown, code: string): SymbolSummary | null {
 }
 
 /** 摘要缓存：一个代码一个键，落了盘的下次打开先画出来。 */
-export function createSummaryStore(): SummaryStore {
+export function createSummaryRepository(): SummaryRepository {
   return {
     async readMany(codes) {
       const out: Record<string, SymbolSummary> = {};
@@ -98,46 +98,48 @@ export function createSummaryStore(): SummaryStore {
   };
 }
 
-/** 收藏、季 K 清单和设置。 */
-export function createSettingsStore(): SettingsStore {
+/** 自选 / 季 K 两张清单。 */
+export function createWatchlistRepository(): WatchlistRepository {
   return {
-    async read(): Promise<StoredSettings> {
-      const [favorites, dividends, periods, cancel, tab] = await Promise.all([
-        readJson(FAVORITES_KEY),
-        readJson(DIVIDEND_KEY),
+    async readFavorites() {
+      return toEntryList(await readJson(FAVORITES_KEY));
+    },
+    async readDividends() {
+      return toEntryList(await readJson(DIVIDEND_KEY));
+    },
+    async writeFavorites(list) {
+      await writeJson(FAVORITES_KEY, list);
+    },
+    async writeDividends(list) {
+      await writeJson(DIVIDEND_KEY, list);
+    },
+  };
+}
+
+/** 设置与界面偏好。 */
+export function createSettingsRepository(): SettingsRepository {
+  return {
+    async read(): Promise<Settings> {
+      const [periods, cancel, tab] = await Promise.all([
         readJson(PERIODS_KEY),
         readRaw(CANCEL_KEY),
         readRaw(TAB_KEY),
       ]);
-
       const storedPeriods = Array.isArray(periods)
         ? normalisePeriods(periods.filter((value): value is number => typeof value === "number"), [])
         : [];
-      const settings: Settings = {
+      return {
         periods: storedPeriods.length > 0 ? storedPeriods : [...DEFAULT_MA_PERIODS],
         cancelOnReclaim: cancel === null ? true : cancel !== "0",
         homeTab: tab === "dividend" ? "dividend" : "watch",
       };
-
-      return {
-        favorites: toFavoriteList(favorites),
-        dividendList: toDividendList(dividends),
-        settings,
-      };
     },
-
-    async writeFavorites(list) {
-      await writeJson(FAVORITES_KEY, list);
-    },
-
-    async writeDividends(list) {
-      await writeJson(DIVIDEND_KEY, list);
-    },
-
-    async writeSettings(settings) {
-      await writeJson(PERIODS_KEY, settings.periods);
-      await writeRaw(CANCEL_KEY, settings.cancelOnReclaim ? "1" : "0");
-      await writeRaw(TAB_KEY, settings.homeTab);
+    async write(settings) {
+      await Promise.all([
+        writeJson(PERIODS_KEY, settings.periods),
+        writeRaw(CANCEL_KEY, settings.cancelOnReclaim ? "1" : "0"),
+        writeRaw(TAB_KEY, settings.homeTab),
+      ]);
     },
   };
 }

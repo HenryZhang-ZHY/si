@@ -4,7 +4,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Segmented, SegmentedItem, SegmentedList } from "@/components/ui/segmented";
 import { ChevronRight, Heart, Plus, RefreshCw, Icon } from "@/lib/ui/icons";
 import { colors, focusRing } from "@/lib/ui/theme";
-import { favorites, latestLoadedAt, refreshWatchlist, symbolView } from "../state/store";
+import { favorites, refreshWatchlist } from "../state/store";
+import { latestLoadedAt, symbolView } from "../state/selectors";
 import { fmtPercent, fmtPrice } from "../format";
 import { ARMED, CONFIRMED, QUIET, marketColor } from "../palette";
 import { breachDepth, fallToTrigger, nearestBelow } from "../../domain/distance";

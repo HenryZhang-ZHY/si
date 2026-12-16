@@ -1,51 +1,49 @@
 import { signal } from "nsh";
-import type {
-  DividendEntry,
-  DividendState,
-  Favorite,
-  HomeTab,
-  MarketSnapshot,
-  QuarterlySnapshot,
-  Settings,
-  SymbolState,
-  SymbolSummary,
-} from "../../application/dto";
-import { onlyNewCodes, runPool, trackedCodesOf, type ImportReport } from "../../application/import";
-import { resolveDividendState, resolveName, resolveSymbolState } from "../../application/resolve";
-import { DEFAULT_MA_PERIODS, normalisePeriods, withPeriod, withoutPeriod } from "../../domain/ma-periods";
-import { extractSymbolCodes, parseSymbolCode } from "../../domain/symbol-code";
-import { services, settingsStore } from "../../app/container";
+import type { SymbolSummary, Settings, HomeTab, MarketSnapshot, QuarterlySnapshot } from "../../application/dto";
+import { runPool, type ImportProgress, type ImportReport } from "../../application/import";
+import type { AppUseCases, QuarterlyUpdate, SymbolUpdate } from "../../application/use-cases";
+import type { WatchlistEntry, Watchlists } from "../../domain/watchlist";
+import { trackedCodesOf } from "../../domain/watchlist";
+import { parseSymbolCode } from "../../domain/symbol-code";
 
 /**
- * 界面状态：信号 + 把用例的结果放进去。
+ * 界面状态：只保存信号，把用户的动作交给应用层用例，再把结果放回信号里。
  *
- * 这里只做三件事：读端口（`services` / `settingsStore`）、更新信号、把只读模型交给
- * 页面。规则、算数、存储格式都不在这。
- *
- * 清单一开始是空的：装好之后要自己导入，应用不替用户选股票。
+ * 这里不拉网络、不算业务规则、不碰存储；组合根在启动时通过 `configureStore`
+ * 把应用层用例门面接进来。
  */
 
 /** 导入的进度：已经处理完几只，总共几只。 */
-export interface ImportProgress {
-  done: number;
-  total: number;
-}
+export type { ImportProgress } from "../../application/import";
 
 /** 同时拉几只：接口别打满，也别一只一只排队。 */
-const IMPORT_CONCURRENCY = 3;
+const SYMBOL_CONCURRENCY = 3;
 
-/** 所有在跟的代码：自选和季 K 买点合起来去重。 */
-export function trackedCodes(): string[] {
-  return trackedCodesOf(favorites(), dividendList());
+/* ------------------------------------------------------------------ */
+/* 用例门面                                                            */
+/* ------------------------------------------------------------------ */
+
+let configured: AppUseCases | null = null;
+
+/** 组合根把应用层用例接进来；界面层不直接碰基础设施。 */
+export function configureStore(useCases: AppUseCases): void {
+  configured = useCases;
+}
+
+function app(): AppUseCases {
+  if (configured === null) {
+    throw new Error("store 还没有配置用例：先在组合根调用 configureStore");
+  }
+  return configured;
 }
 
 /* ------------------------------------------------------------------ */
 /* 状态                                                                */
 /* ------------------------------------------------------------------ */
 
-export const favorites = signal<Favorite[]>([]);
-export const dividendList = signal<DividendEntry[]>([]);
-export const periods = signal<number[]>([...DEFAULT_MA_PERIODS]);
+export const favorites = signal<WatchlistEntry[]>([]);
+export const dividendList = signal<WatchlistEntry[]>([]);
+export const periods = signal<number[]>([10, 20, 50, 200]);
 export const cancelOnReclaim = signal(true);
 export const homeTab = signal<HomeTab>("watch");
 
@@ -65,28 +63,6 @@ export const quarterlyFailures = signal<Record<string, string>>({});
 
 export const hydrated = signal(false);
 
-/**
- * 同一只股票的日线、月线请求串行处理。
- *
- * 两边都会写同一份摘要：月线只换季线和价格，日线换整份均线和 K 线。
- * 如果同时跑，后回来的那一份会拿着开始前的旧摘要把另一边的新数据盖掉。
- */
-const codeLocks = new Map<string, Promise<void>>();
-
-function runForCode(code: string, task: () => Promise<void>): Promise<void> {
-  const previous = codeLocks.get(code) ?? Promise.resolve();
-  const run = previous.then(task, task);
-  const settled = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  codeLocks.set(code, settled);
-  void settled.then(() => {
-    if (codeLocks.get(code) === settled) codeLocks.delete(code);
-  });
-  return run;
-}
-
 /* ------------------------------------------------------------------ */
 /* 小工具                                                              */
 /* ------------------------------------------------------------------ */
@@ -104,52 +80,27 @@ function rememberName(code: string, name: string): void {
   names.update((map) => (map[code] === name ? map : { ...map, [code]: name }));
 }
 
-/** 名字按可信度取：接口 > 收藏 > 缓存 > 季 K 清单，最后才退回代码。 */
-export function nameOf(code: string): string {
-  return resolveName({
-    code,
-    known: names()[code],
-    favoriteName: favorites().find((item) => item.code === code)?.name,
-    cachedName: summaries()[code]?.name,
-    dividendName: dividendList().find((item) => item.code === code)?.name,
-  });
+function applySettings(settings: Settings): void {
+  periods.set(settings.periods);
+  cancelOnReclaim.set(settings.cancelOnReclaim);
+  homeTab.set(settings.homeTab);
 }
 
-/** 最新一次数据到达的时刻，列表顶部显示它。 */
-export function latestLoadedAt(codes: readonly string[]): string {
-  let best = "";
-  for (const code of codes) {
-    const summary = summaries()[code];
-    if (summary !== undefined && summary.loadedAt > best) best = summary.loadedAt;
-  }
-  return best;
+function applyWatchlists(lists: Watchlists): void {
+  favorites.set(lists.favorites);
+  dividendList.set(lists.dividends);
 }
 
-/** 一只股票现在该显示什么。 */
-export function symbolView(code: string): SymbolState {
-  const error = failures()[code] ?? "";
-  return resolveSymbolState({
-    code,
-    name: nameOf(code),
-    cached: summaries()[code],
-    live: snapshots()[code],
-    settings: currentSettings(),
-    pending: pending()[code] === true,
-    error: error !== "",
-  });
+function applySymbolUpdate(update: SymbolUpdate): void {
+  snapshots.update((map) => ({ ...map, [update.code]: update.snapshot }));
+  summaries.update((map) => ({ ...map, [update.code]: update.summary }));
+  if (update.summary.name !== "") rememberName(update.code, update.summary.name);
+  if (update.watchlists !== null) applyWatchlists(update.watchlists);
 }
 
-/** 季 K 清单里的一行。 */
-export function dividendView(code: string): DividendState {
-  const error = quarterlyFailures()[code] ?? "";
-  return resolveDividendState({
-    code,
-    name: nameOf(code),
-    cached: summaries()[code],
-    live: quarterly()[code],
-    pending: quarterlyPending()[code] === true,
-    error: error !== "",
-  });
+function applyQuarterlyUpdate(update: QuarterlyUpdate): void {
+  quarterly.update((map) => ({ ...map, [update.code]: update.snapshot }));
+  summaries.update((map) => ({ ...map, [update.code]: update.summary }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,29 +111,23 @@ export function dividendView(code: string): DividendState {
 export async function hydrate(): Promise<void> {
   if (hydrated()) return;
 
-  const stored = await settingsStore.read();
-  favorites.set(stored.favorites ?? []);
-  dividendList.set(stored.dividendList ?? []);
-  if (stored.settings !== null) {
-    periods.set(normalisePeriods(stored.settings.periods, DEFAULT_MA_PERIODS));
-    cancelOnReclaim.set(stored.settings.cancelOnReclaim);
-    homeTab.set(stored.settings.homeTab);
+  const restored = await app().workspace.restore();
+  favorites.set(restored.favorites);
+  dividendList.set(restored.dividends);
+  applySettings(restored.settings);
+  for (const entry of [...restored.favorites, ...restored.dividends]) {
+    rememberName(entry.code, entry.name);
   }
-  for (const favorite of favorites()) rememberName(favorite.code, favorite.name);
-
-  const codes = trackedCodes();
-  if (codes.length > 0) {
-    const restored = await services.symbol.restore(codes);
-    summaries.set(restored);
-    for (const code of Object.keys(restored)) {
-      const summary = restored[code];
-      if (summary !== undefined) rememberName(code, summary.name);
-    }
+  summaries.set(restored.summaries);
+  for (const code of Object.keys(restored.summaries)) {
+    const summary = restored.summaries[code];
+    if (summary !== undefined) rememberName(code, summary.name);
   }
 
   hydrated.set(true);
   // 两份清单都是「在跟的股票」：日线全部更新，季 K 清单再把月线也更新一遍。
   // 不再只看 favorites——没收藏的股票，数据同样要更新。
+  const codes = trackedCodesOf(restored.favorites, restored.dividends);
   void loadSymbols(codes);
   void loadDividends();
 }
@@ -190,39 +135,6 @@ export async function hydrate(): Promise<void> {
 /* ------------------------------------------------------------------ */
 /* 拉数据                                                              */
 /* ------------------------------------------------------------------ */
-
-/** 拉一只股票的日线并落到信号里；失败就抛，让调用方决定怎么记。 */
-async function pullSymbol(code: string): Promise<void> {
-  const { snapshot, summary } = await services.symbol.load(code, currentSettings(), summaries()[code]);
-  snapshots.update((map) => ({ ...map, [code]: snapshot }));
-  summaries.update((map) => ({ ...map, [code]: summary }));
-  if (summary.name === "") return;
-
-  rememberName(code, summary.name);
-  const favoriteBefore = favorites();
-  const favoriteNext = favoriteBefore.map((item) =>
-    item.code === code && item.name !== summary.name ? { ...item, name: summary.name } : item,
-  );
-  if (favoriteNext.some((item, index) => item !== favoriteBefore[index])) {
-    favorites.set(favoriteNext);
-    await settingsStore.writeFavorites(favoriteNext);
-  }
-  const dividendBefore = dividendList();
-  const dividendNext = dividendBefore.map((item) =>
-    item.code === code && item.name !== summary.name ? { ...item, name: summary.name } : item,
-  );
-  if (dividendNext.some((item, index) => item !== dividendBefore[index])) {
-    dividendList.set(dividendNext);
-    await settingsStore.writeDividends(dividendNext);
-  }
-}
-
-/** 拉一只股票的月线并落到信号里；失败就抛。 */
-async function pullQuarterly(code: string): Promise<void> {
-  const { snapshot, summary } = await services.dividend.load(code, summaries()[code]);
-  quarterly.update((map) => ({ ...map, [code]: snapshot }));
-  summaries.update((map) => ({ ...map, [code]: summary }));
-}
 
 /** 拉一只股票的日线；`force` 忽略「这次已经拉过」。 */
 export async function loadSymbol(code: string, force = false): Promise<void> {
@@ -235,7 +147,7 @@ export async function loadSymbol(code: string, force = false): Promise<void> {
   pending.update((map) => ({ ...map, [symbol]: true }));
   failures.update((map) => ({ ...map, [symbol]: "" }));
   try {
-    await runForCode(symbol, () => pullSymbol(symbol));
+    applySymbolUpdate(await app().symbols.refreshSymbol(symbol, currentSettings()));
   } catch (error) {
     // 失败不清屏：缓存还在，屏幕上继续显示上次的数，只把原因记下来。
     failures.update((map) => ({ ...map, [symbol]: messageOf(error) }));
@@ -252,7 +164,7 @@ export async function loadSymbols(codes: readonly string[], force = false): Prom
     async (code) => {
       await loadSymbol(code, force);
     },
-    IMPORT_CONCURRENCY,
+    SYMBOL_CONCURRENCY,
   );
 }
 
@@ -267,7 +179,7 @@ export async function loadQuarterly(code: string, force = false): Promise<void> 
   quarterlyPending.update((map) => ({ ...map, [symbol]: true }));
   quarterlyFailures.update((map) => ({ ...map, [symbol]: "" }));
   try {
-    await runForCode(symbol, () => pullQuarterly(symbol));
+    applyQuarterlyUpdate(await app().symbols.refreshQuarterly(symbol));
   } catch (error) {
     quarterlyFailures.update((map) => ({ ...map, [symbol]: messageOf(error) }));
   } finally {
@@ -282,7 +194,7 @@ export async function loadDividends(force = false): Promise<void> {
     async (code) => {
       await loadQuarterly(code, force);
     },
-    IMPORT_CONCURRENCY,
+    SYMBOL_CONCURRENCY,
   );
 }
 
@@ -314,77 +226,22 @@ export async function importFavorites(
   text: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportReport> {
-  const codes = extractSymbolCodes(text);
-  const fresh = onlyNewCodes(
-    codes,
-    favorites().map((item) => item.code),
-  );
-  let done = 0;
-
-  const results = await runPool(
-    fresh,
-    async (code) => {
-      try {
-        await pullSymbol(code);
-        return { code, reason: "" };
-      } catch (error) {
-        return { code, reason: messageOf(error) };
-      } finally {
-        done += 1;
-        onProgress?.({ done, total: fresh.length });
-      }
-    },
-    IMPORT_CONCURRENCY,
-  );
-
-  const added = results.filter((item) => item.reason === "").map((item) => item.code);
-  const failed = results.filter((item) => item.reason !== "").map((item) => ({ code: item.code, reason: item.reason }));
-  if (added.length > 0) {
-    const next = [...favorites(), ...added.map((code) => ({ code, name: nameOf(code) }))];
-    favorites.set(next);
-    await settingsStore.writeFavorites(next);
-  }
-  return { added, failed, skipped: codes.length - fresh.length };
+  const result = await app().imports.importFavorites(text, currentSettings(), onProgress);
+  for (const update of result.updates) applySymbolUpdate(update);
+  applyWatchlists({ favorites: result.favorites, dividends: result.dividends });
+  return { added: result.added, failed: result.failed, skipped: result.skipped };
 }
 
-/** 同一套，导进季 K 买点清单。 */
+/** 同一套，导进季 K 买点清单；加进来的股票随后补拉日线，不依赖收藏。 */
 export async function importDividends(
   text: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportReport> {
-  const codes = extractSymbolCodes(text);
-  const fresh = onlyNewCodes(
-    codes,
-    dividendList().map((item) => item.code),
-  );
-  let done = 0;
-
-  const results = await runPool(
-    fresh,
-    async (code) => {
-      try {
-        await pullQuarterly(code);
-        return { code, reason: "" };
-      } catch (error) {
-        return { code, reason: messageOf(error) };
-      } finally {
-        done += 1;
-        onProgress?.({ done, total: fresh.length });
-      }
-    },
-    IMPORT_CONCURRENCY,
-  );
-
-  const added = results.filter((item) => item.reason === "").map((item) => item.code);
-  const failed = results.filter((item) => item.reason !== "").map((item) => ({ code: item.code, reason: item.reason }));
-  if (added.length > 0) {
-    const next = [...dividendList(), ...added.map((code) => ({ code, name: nameOf(code) }))];
-    dividendList.set(next);
-    await settingsStore.writeDividends(next);
-    // 加进季 K 清单的股票也要有日线数据；不依赖是否收藏。
-    void loadSymbols(added);
-  }
-  return { added, failed, skipped: codes.length - fresh.length };
+  const result = await app().imports.importDividends(text, onProgress);
+  for (const update of result.updates) applyQuarterlyUpdate(update);
+  applyWatchlists({ favorites: result.favorites, dividends: result.dividends });
+  if (result.added.length > 0) void loadSymbols(result.added);
+  return { added: result.added, failed: result.failed, skipped: result.skipped };
 }
 
 /* ------------------------------------------------------------------ */
@@ -396,28 +253,24 @@ export function isFavorite(code: string): boolean {
 }
 
 export function removeFavorite(code: string): void {
-  const next = favorites().filter((item) => item.code !== code);
-  favorites.set(next);
-  void settingsStore.writeFavorites(next);
+  void (async () => {
+    applyWatchlists(await app().watchlists.removeFavorite(code));
+  })();
 }
 
 export function removeDividend(code: string): void {
-  const next = dividendList().filter((item) => item.code !== code);
-  dividendList.set(next);
-  void settingsStore.writeDividends(next);
+  void (async () => {
+    applyWatchlists(await app().watchlists.removeDividend(code));
+  })();
 }
 
-/** 收藏切一下：在就删，不在就加。 */
+/** 收藏切一下：在就删，不在就加；加上的同时补拉日线。 */
 export function toggleFavorite(code: string): void {
-  if (isFavorite(code)) {
-    removeFavorite(code);
-    return;
-  }
-  const next = [...favorites(), { code, name: nameOf(code) }];
-  favorites.set(next);
-  void settingsStore.writeFavorites(next);
-  // 从详情页收藏一只还没拉过日线的股票时，立刻补上。
-  void loadSymbol(code);
+  void (async () => {
+    const result = await app().watchlists.toggleFavorite(code);
+    applyWatchlists(result.watchlists);
+    if (result.added) void loadSymbol(code);
+  })();
 }
 
 /* ------------------------------------------------------------------ */
@@ -425,27 +278,33 @@ export function toggleFavorite(code: string): void {
 /* ------------------------------------------------------------------ */
 
 export function setPeriods(next: number[]): void {
-  const value = normalisePeriods(next, DEFAULT_MA_PERIODS);
-  periods.set(value);
-  void settingsStore.writeSettings({ ...currentSettings(), periods: value });
+  void (async () => {
+    applySettings(await app().settings.setPeriods(next));
+  })();
 }
 
 /** 加一条均线。 */
 export function addPeriod(value: number): void {
-  setPeriods(withPeriod(periods(), value));
+  void (async () => {
+    applySettings(await app().settings.addPeriod(value));
+  })();
 }
 
 /** 去掉一条均线；只剩一条时不动。 */
 export function removePeriod(value: number): void {
-  setPeriods(withoutPeriod(periods(), value));
+  void (async () => {
+    applySettings(await app().settings.removePeriod(value));
+  })();
 }
 
 export function setCancelOnReclaim(next: boolean): void {
-  cancelOnReclaim.set(next);
-  void settingsStore.writeSettings({ ...currentSettings(), cancelOnReclaim: next });
+  void (async () => {
+    applySettings(await app().settings.setCancelOnReclaim(next));
+  })();
 }
 
 export function setHomeTab(tab: HomeTab): void {
-  homeTab.set(tab);
-  void settingsStore.writeSettings({ ...currentSettings(), homeTab: tab });
+  void (async () => {
+    applySettings(await app().settings.setHomeTab(tab));
+  })();
 }

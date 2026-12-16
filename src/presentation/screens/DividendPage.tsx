@@ -4,13 +4,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ChevronRight, Info, Leaf, Plus, RefreshCw, Icon } from "@/lib/ui/icons";
 import { colors, focusRing } from "@/lib/ui/theme";
-import type { DividendState } from "../../application/dto";
-import {
-  dividendList,
-  dividendView,
-  latestLoadedAt,
-  refreshDividends,
-} from "../state/store";
+import type { DividendState } from "../state/view-models";
+import { dividendList, refreshDividends } from "../state/store";
+import { dividendView, latestLoadedAt } from "../state/selectors";
 import { fmtPrice } from "../format";
 import { CONFIRMED, FLAT, QUIET, TRACK } from "../palette";
 

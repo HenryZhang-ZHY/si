@@ -1,5 +1,7 @@
-// 分层守卫：domain 不许依赖外面，application 只许依赖 domain，infrastructure 许上不许下（反过来），
-// presentation 只许依赖 domain / application / 自己 / 设计系统。
+// 分层守卫（DDD + Clean Architecture）：
+// domain 只依赖自己（纯规则，不碰框架）；application 只依赖 domain / application，也不碰 nsh / stock-sdk；
+// infrastructure 实现端口（可依赖 domain / application）；presentation 只依赖 domain / application / 自己；
+// app 是组合根，负责把 infrastructure 接到用例上。
 // 用法：node tools/check-layers.mjs
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
@@ -11,16 +13,19 @@ const ALLOWED = {
   domain: ["domain"],
   application: ["domain", "application"],
   infrastructure: ["domain", "application", "infrastructure"],
-  presentation: ["domain", "application", "presentation", "app"],
-  app: ["domain", "application", "infrastructure", "app"],
+  presentation: ["domain", "application", "presentation"],
+  app: ["domain", "application", "infrastructure", "presentation", "app"],
 };
+
+/** 领域层和应用层必须与框架/基础设施无关。 */
+const FORBIDDEN_BY_INNER_LAYER = /^(?:nsh(?:\/.*)?|@\/.*|stock-sdk)$/;
 
 /** 收集一个目录下的源码文件。 */
 async function walk(dir, out = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) await walk(full, out);
-    else if ([".ts", ".tsx"].includes(extname(entry.name)) && !entry.name.endsWith(".test.ts")) out.push(full);
+    else if ([".ts", ".tsx"].includes(extname(entry.name)) && !entry.name.endsWith(".test.ts") && !entry.name.endsWith(".test.tsx")) out.push(full);
   }
   return out;
 }
@@ -34,7 +39,7 @@ function specifiers(code) {
   return found;
 }
 
-/** 一个说明符落在哪个层：`src/domain/x` 从 process 的相对路径上算。 */
+/** 一个说明符落在哪个层：`src/x/y` 从 process 的相对路径上算。 */
 function layerOf(fromFile, spec) {
   if (!spec.startsWith(".")) return null;
   const target = join(fromFile, "..", spec);
@@ -52,6 +57,10 @@ for (const file of files) {
   if (allowed === undefined) continue;
   const code = await readFile(file, "utf8");
   for (const spec of specifiers(code)) {
+    if ((layer === "domain" || layer === "application") && FORBIDDEN_BY_INNER_LAYER.test(spec)) {
+      problems.push(`${relative(ROOT, file).replace(/\\/g, "/")} → ${spec} (${layer} 不许依赖框架/外部库)`);
+      continue;
+    }
     const target = layerOf(file, spec);
     if (target === null) continue;
     if (!allowed.includes(target.layer)) {

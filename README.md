@@ -173,7 +173,7 @@ npm install          # stock-sdk（shadcn-nsh 的组件已经在仓库里，不�
 nsh run .            # 本机窗口（开发用，改代码热更新）
 nsh run . --target android   # 装到手机 / 模拟器上开发调试
 nsh run . --target web
-nsh test .           # 纯逻辑单测，62 个（规则 / 图 / 距离 / 摘要 / 导入 / 分层）
+nsh test .           # 单测 72 个（领域规则 / 用例 / 读模型 / 摘要 / 导入）
 npm run check        # 类型检查 + 分层守卫
 npm run package:android   # 打 arm64 的 apk（就是发版那个）
 npm run package:web       # 打静态站（GitHub Pages 用）
@@ -284,79 +284,63 @@ npx http-server dist/web/si    # 或任何静态服务器；CSP 需要 script-sr
 
 ## 代码结构
 
-四层，依赖只许往里指：`presentation → application → domain`，`infrastructure` 只被组合根接上去。
-`node tools/check-layers.mjs` 守着这条线（31 个源文件，跑一次就知道有没有人往上回指）。
+按 **DDD + Clean Architecture** 组织：依赖只许从外往里指，`domain` / `application` 连 `nsh` 和 `stock-sdk` 都不 import。
+`node tools/check-layers.mjs` 守着这条线（44 个源文件）。详细说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ```
-App.tsx                         组合根：一个 Window、一份状态、两个形态（宽窗口 / 手机）
+App.tsx                         组合根：一个 Window、一份状态、两个形态；挂载前 configureStore
 components/ui/*, lib/ui/*       shadcn-nsh 的组件和主题（CLI 装进来的，源码归项目所有）
 theme.json                      主题 token（shadcn neutral），nsh.json 指向它
 
-src/domain/                     纯规则，不碰网络、存储、界面
-  bar.ts                        一根日线
-  sma.ts                        简单移动平均
+src/domain/                     领域层：实体、值对象、领域规则，零框架依赖
+  bar.ts / sma.ts               日线与均线计算
   divergence.ts                 ★ 状态机：预警 / 确认 / 上行，analyzeMa / analyzeAll / recentSignals
   quarterly.ts                  ★ 季 K：月线折季度、季 MA、偏离
   chart.ts                      图要画什么：窗口、区间、虚线和标记（不含颜色）
   distance.ts                   ★ 距离：还差多少触发、破多深、离均线多远
-  ma-periods.ts                 均线天数：解析、增删、2–500、最多 6 条
-  symbol-code.ts                代码：去空格之后就是身份
+  ma-periods.ts                 均线天数值对象：解析、增删、2–500、最多 6 条
+  symbol-code.ts                股票代码值对象与粘贴文本解析
+  symbol-name.ts                名称可信度规则（接口 > 收藏 > 缓存 > 季 K > 代码）
+  analysis-settings.ts          分析设置值对象（均线 + 回到 MA 上方作废）
+  watchlist.ts                  自选 / 季 K 清单领域模型：增删、改名、在跟代码合集
 
-src/application/                用例和端口，仍然不碰 nsh
-  dto.ts                        外面进出和屏幕要用的数据形状
-  ports.ts                      两扇门：MarketGateway（行情）、SummaryStore / SettingsStore（存储）
+src/application/                应用层：用例编排 + 端口，不碰 nsh
+  use-cases/                    用例：workspace 启动恢复、symbols 行情刷新（同代码串行锁）、
+                                imports 批量导入、watchlists 清单操作（串行队列）、settings 设置
+  ports/                        驱动端口：MarketGateway、Summary/Watchlist/Settings Repository
   summarise.ts                  ★ 一次拉取 → 一份摘要（纯函数，接口没给的字段沿用旧值）
-  resolve.ts                    ★ 缓存 + 新数据 + 请求状态 → 屏幕上该显示什么（纯函数）
-  services.ts                   用例：拉日线/月线 → 摘要 → 落盘
-  seeds.ts                      新装时的起始自选和红利清单
+  import.ts                     并发池、去重等纯辅助
+  dto.ts                        用例进出数据与缓存摘要形状
 
 src/infrastructure/             适配器，唯一知道外部世界长什么样的地方
-  stock-market-gateway.ts       stock-sdk：日线、月线、名称/资金流，两次重试
-  nsh-storage.ts                NSH Storage：键名、JSON、版本、坏数据兜底
+  stock-market-gateway.ts       MarketGateway ← stock-sdk：日线、月线、名称/资金流，两次重试
+  nsh-storage.ts                三个 Repository ← NSH Storage：键名、JSON、版本、坏数据兜底
 
-src/presentation/               界面
-  state/store.ts                ★ 信号 + 调用例；读模型交给页面
+src/presentation/               表现层：界面 + 信号 + 展示读模型
+  state/store.ts                ★ 信号 + 调用注入的用例；不 import 容器 / 基础设施
+  state/selectors.ts            从信号读状态（nameOf / symbolView / dividendView）
+  state/view-models.ts          ★ 缓存 + 新数据 + 请求状态 → 屏幕只读模型（纯函数）
   state/route.ts                现在在哪一屏
-  shells/mobile-shell.tsx       底部标签栏 + NavStack
+  shells/mobile-shell.tsx       页头 + 底部标签栏 + NavStack
   shells/wide-shell.tsx         宽窗口：侧栏 + 一栏内容
   shells/home-switch.tsx        列表那一屏切自选 / 季 K 买点
-  screens/WatchPage.tsx         自选：密集表（筛选 / 状态轨 / 距触发）
+  screens/WatchPage.tsx         自选：卡片行（筛选 / 状态 / 距触发）
   screens/DividendPage.tsx      季 K 买点：一条共用的 0 线
-  screens/SymbolPage.tsx        个股：报价 / 三行均线状态 / K 线 / 折叠证据
+  screens/SymbolPage.tsx        个股：报价 / 均线状态 / K 线 / 折叠证据
   ui/KLineChart.tsx             Canvas 蜡烛图 + 拖动读数
   ui/DistanceGauge.tsx          一条刻度：● 现价，｜ 关键位
-  ui/TabBar.tsx                 手机底部标签栏
+  ui/TabBar.tsx                 手机底部两个标签（自选 / 季 K 买点）
   ui/ImportSymbols.tsx          批量导入：一行一个代码，失败的逐条列出
   format.ts                     价格 / 百分比 / 日期 / 金额怎么写
   palette.ts                    涨跌色与状态色（全 app 唯一写死颜色的地方）
 
-src/app/container.ts            组合根：把实现接到端口上
-tools/check-layers.mjs          分层守卫
+src/app/container.ts            组合根：把 infrastructure 接到 application 的端口上
+tools/check-layers.mjs          分层守卫（含 domain/application 禁框架依赖检查）
 ```
 
 数据流：`hydrate()` 先读摘要铺屏 → 对自选和季 K 清单里的所有代码（不只自选）拉日线、压成摘要、落盘，
-季 K 清单再拉月线 → 信号更新 → `symbolView(code)` 把「缓存 + 新数据 + 请求状态」揉成只读模型给页面。
+季 K 清单再拉月线 → 信号更新 → `selectors.ts` + `view-models.ts` 把「缓存 + 新数据 + 请求状态」揉成只读模型给页面。
 改 MA 设置只是让 `resolveSymbolState` 重算一次，行情不用重拉。
-
-`src/domain/divergence.ts` 是纯函数，不碰网络也不碰 UI，规则被单测直接钉死：
-
-```ts
-const analysis = analyzeMa(bars([10, 10, 10, 9.9, 9.8]), 3);
-analysis.signals;          // 1 条：armDate 01-04（低点 9.85）→ triggerDate 01-05（收 9.8）
-analysis.phase;            // "confirmed"
-```
-
-```ts
-const analysis = analyzeMa(bars([10, 10, 10, 9.9, 9.88]), 3);
-analysis.signals;          // 0 条：第二次收盘也在 MA 下方，但没跌破 9.85，不算背离
-```
-
-`src/domain/chart.ts` 也是纯的，所以图上画什么也能测：
-
-```ts
-const model = buildChartModel(bars, [analyzeMa(bars, 3)], 120);
-model.arms[0];   // { low: 9.8, from: 3, to: 4, confirmed: true } —— 就是那条虚线
-```
 
 ## 本地存储
 

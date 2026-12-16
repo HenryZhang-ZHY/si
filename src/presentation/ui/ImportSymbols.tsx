@@ -2,9 +2,8 @@ import { signal, Text, View } from "nsh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { colors } from "@/lib/ui/theme";
-import type { ImportReport } from "../../application/import";
+import type { ImportProgress, ImportReport } from "../../application/import";
 import { extractSymbolCodes } from "../../domain/symbol-code";
-import type { ImportProgress } from "../state/store";
 
 /**
  * 批量导入：粘一段代码进来，一行一个也行，逗号空格隔开也行。

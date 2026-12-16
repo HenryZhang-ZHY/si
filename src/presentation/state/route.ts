@@ -1,4 +1,5 @@
-import { homeTab, nameOf } from "./store";
+import { homeTab } from "./store";
+import { nameOf } from "./selectors";
 
 /** 现在在哪一屏：列表，或者一只股票。 */
 export type Route = { name: "home" } | { name: "symbol"; code: string };

@@ -1,3 +1,4 @@
+import type { AnalysisSettings } from "../domain/analysis-settings";
 import type { Bar } from "../domain/bar";
 import { analyzeAll, recentSignals } from "../domain/divergence";
 import { analyseQuarterly, analyseQuarters } from "../domain/quarterly";
@@ -6,7 +7,6 @@ import type {
   MaSummary,
   QuarterSummary,
   QuarterlySnapshot,
-  Settings,
   SignalSummary,
   SymbolSummary,
 } from "./dto";
@@ -74,7 +74,7 @@ function toSignalSummary(signal: ReturnType<typeof recentSignals>[number]): Sign
  * `previous` 是上一次的摘要：接口这次没给的字段（名字、涨跌幅、资金流）沿用旧值，
  * 一次接口抖动不该把屏幕上的数字擦成「—」。
  */
-export function summarise(snapshot: MarketSnapshot, settings: Settings, previous?: SymbolSummary): SymbolSummary {
+export function summarise(snapshot: MarketSnapshot, settings: AnalysisSettings, previous?: SymbolSummary): SymbolSummary {
   const analyses = analyzeAll(snapshot.bars, settings.periods, { cancelOnReclaim: settings.cancelOnReclaim });
   const quarter = analyseQuarterly(snapshot.bars, 10);
   const signals = recentSignals(analyses, SIGNAL_WINDOW);

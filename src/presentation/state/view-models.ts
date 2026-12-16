@@ -1,38 +1,71 @@
-import { analyzeAll, recentSignals } from "../domain/divergence";
-import { analyseQuarterly, analyseQuarters } from "../domain/quarterly";
-import type { DividendState, MaSummary, MarketSnapshot, QuarterlySnapshot, Settings, SymbolState, SymbolSummary } from "./dto";
-import { changeFromBars, matchesPeriods } from "./summarise";
+import type { AnalysisSettings } from "../../domain/analysis-settings";
+import type { Bar } from "../../domain/bar";
+import { analyzeAll, recentSignals } from "../../domain/divergence";
+import { analyseQuarterly, analyseQuarters } from "../../domain/quarterly";
+import type {
+  MaSummary,
+  MarketSnapshot,
+  QuarterSummary,
+  QuarterlySnapshot,
+  SignalSummary,
+  SymbolSummary,
+} from "../../application/dto";
+import { changeFromBars, matchesPeriods } from "../../application/summarise";
 
 /**
- * 「现在屏幕上该显示什么」：把缓存、刚回来的数据、请求状态揉成一个只读模型。
+ * 展示层读模型：把缓存、刚回来的数据、请求状态揉成「屏幕现在该显示什么」。
  *
- * 全是纯函数，所以「接口挂了显示什么」「设置改了缓存还能不能用」这些判断都能单测，
- * 不用起界面。
+ * 全是纯函数，所以「接口挂了显示什么」「设置改了缓存还能不能用」都能单测，不用起界面。
  */
 
-/** 名字按可信度取：接口 > 收藏 > 缓存 > 季 K 清单，最后才退回代码。 */
-export function resolveName(input: {
+/** 一只股票现在该显示什么，和来源无关。 */
+export interface SymbolState {
   code: string;
-  known?: string;
-  favoriteName?: string;
-  cachedName?: string;
-  dividendName?: string;
-}): string {
-  const candidates = [input.known, input.favoriteName, input.cachedName, input.dividendName];
-  for (const candidate of candidates) {
-    if (candidate !== undefined && candidate !== "" && candidate !== input.code) return candidate;
-  }
-  return input.code;
+  name: string;
+  price: number | null;
+  changePercent: number | null;
+  mainNet: number | null;
+  mainNetRatio: number | null;
+  lastDate: string;
+  firstDate: string;
+  loadedAt: string;
+  /** 屏幕上这批数来自缓存，网络还没回来。 */
+  fromCache: boolean;
+  /** 这次刷新失败了，屏幕上还是上一次的数。 */
+  failed: boolean;
+  /** 没有缓存也没有数据，真的在等。 */
+  loading: boolean;
+  ma: MaSummary[];
+  quarter: QuarterSummary | null;
+  signals: SignalSummary[];
+  signalTotal: number;
+  bars: Bar[];
+}
+
+/** 季 K 清单里的一行现在该显示什么。 */
+export interface DividendState {
+  code: string;
+  name: string;
+  price: number | null;
+  deviation: number | null;
+  ma: number | null;
+  quarter: string | null;
+  fromCache: boolean;
+  failed: boolean;
+  loading: boolean;
 }
 
 /** 缓存里的均线够不够用：设置没变就直接用。 */
-function fromCache(summary: SymbolSummary, settings: Settings): { ma: MaSummary[]; signals: SymbolSummary["signals"]; total: number; quarter: SymbolSummary["quarter"] } | null {
+function fromCache(
+  summary: SymbolSummary,
+  settings: AnalysisSettings,
+): { ma: MaSummary[]; signals: SymbolSummary["signals"]; total: number; quarter: SymbolSummary["quarter"] } | null {
   if (!matchesPeriods(summary, settings.periods)) return null;
   return { ma: summary.ma, signals: summary.signals, total: summary.signalTotal, quarter: summary.quarter };
 }
 
 /** 缓存过期了但只有它：拿存下来的日线尾巴重算一遍，数会旧一点，但不会空。 */
-function recompute(bars: SymbolSummary["bars"], settings: Settings) {
+function recompute(bars: SymbolSummary["bars"], settings: AnalysisSettings) {
   const analyses = analyzeAll(bars, settings.periods, { cancelOnReclaim: settings.cancelOnReclaim });
   const quarter = analyseQuarterly(bars, 10);
   return {
@@ -70,7 +103,7 @@ export function resolveSymbolState(input: {
   name: string;
   cached?: SymbolSummary;
   live?: MarketSnapshot;
-  settings: Settings;
+  settings: AnalysisSettings;
   pending: boolean;
   error: boolean;
 }): SymbolState {

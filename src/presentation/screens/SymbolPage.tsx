@@ -7,7 +7,8 @@ import { Segmented, SegmentedItem, SegmentedList } from "@/components/ui/segment
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ChevronDown, ChevronUp, Heart, RefreshCw, X, Icon } from "@/lib/ui/icons";
 import { colors, focusRing } from "@/lib/ui/theme";
-import type { MaSummary, SignalSummary, SymbolState } from "../../application/dto";
+import type { MaSummary, SignalSummary } from "../../application/dto";
+import type { SymbolState } from "../state/view-models";
 import { buildChartModel, type ChartSeries } from "../../domain/chart";
 import { analyzeAll } from "../../domain/divergence";
 import { parsePeriods } from "../../domain/ma-periods";
@@ -21,9 +22,9 @@ import {
   periods,
   setCancelOnReclaim,
   setPeriods,
-  symbolView,
   toggleFavorite,
 } from "../state/store";
+import { symbolView } from "../state/selectors";
 import { ChartReadout, KLineChart } from "../ui/KLineChart";
 import { DistanceGauge, FlatGauge, StateChip } from "../ui/DistanceGauge";
 
