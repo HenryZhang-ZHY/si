@@ -66,10 +66,11 @@ export function ImportSymbols(props: {
         value={draft()}
         onChange={(event) => draft.set(event.value)}
         onSubmit={() => void submit()}
-        placeholder={props.placeholder ?? "整段粘进来就行，能认出 6 位代码：\n\n- 银行\n\t- 601939 建设银行\n\t- 601398 工商银行"}
+        placeholder={props.placeholder ?? "粘贴代码或一整段列表，例如 601288 农业银行"}
         multiline
         grow={4}
         maxLength={6000}
+        style={{ minHeight: 96 }}
         // 不设 keyboardType：安卓上数字键盘（numbers-and-punctuation）会过滤掉非数字字符，
         // 粘一整段 markdown 进去只剩一串数字。这里要的就是随便什么文本。
         keyboardType="default"

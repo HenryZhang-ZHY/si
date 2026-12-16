@@ -134,6 +134,7 @@ export function mergeQuarter(previous: SymbolSummary | undefined, snapshot: Quar
     quarter,
     price: analysis.close ?? base.price,
     lastDate: snapshot.lastDate !== "" ? snapshot.lastDate : base.lastDate,
+    loadedAt: snapshot.loadedAt !== "" ? snapshot.loadedAt : base.loadedAt,
     fetchedAt: Date.now(),
   };
 }

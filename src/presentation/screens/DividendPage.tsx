@@ -1,14 +1,18 @@
 import { computed, signal, Text, View } from "nsh";
-
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Icon, Info, Leaf } from "@/lib/ui/icons";
-import { colors } from "@/lib/ui/theme";
+import { ChevronRight, Info, Leaf, Plus, RefreshCw, Icon } from "@/lib/ui/icons";
+import { colors, focusRing } from "@/lib/ui/theme";
 import type { DividendState } from "../../application/dto";
-import { dividendList, dividendView, latestLoadedAt, loadDividends } from "../state/store";
+import {
+  dividendList,
+  dividendView,
+  latestLoadedAt,
+  refreshDividends,
+} from "../state/store";
 import { fmtPrice } from "../format";
-import { CONFIRMED, QUIET } from "../palette";
+import { CONFIRMED, FLAT, QUIET, TRACK } from "../palette";
 
 /** 一行的样子：季线偏离决定了条往哪边长。 */
 interface Row extends DividendState {
@@ -34,15 +38,156 @@ function buildRow(entry: { code: string }): Row {
       deviation === null
         ? view.loading
           ? "读取中"
-          : "—"
-        : `${deviation < 0 ? "" : "+"}${deviation.toFixed(1)}%`,
+          : view.failed
+            ? "读取失败"
+            : "—"
+        : Math.abs(deviation) < 0.05
+          ? "0.0%"
+          : `${deviation > 0 ? "+" : ""}${deviation.toFixed(1)}%`,
     priceText: fmtPrice(view.price),
   };
+}
+
+function DividendRow(props: { row: () => Row; first: () => boolean; onOpen: (code: string) => void }) {
+  const row = () => props.row();
+  const hasPrice = () => row().price !== null;
+  return (
+    <View
+      role="button"
+      accessibilityLabel={`${row().name} ${row().code}，偏离 ${row().deviationText}`}
+      onPress={() => props.onOpen(row().code)}
+      activeStyle={{ backgroundColor: colors.muted }}
+      focusVisibleStyle={focusRing()}
+      style={{
+        paddingTop: 12,
+        paddingBottom: 12,
+        paddingLeft: 12,
+        paddingRight: 10,
+        gap: 8,
+        borderTopWidth: props.first() ? 0 : 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View class="flex-row items-center gap-2">
+        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 2 }}>
+          <View class="flex-row items-center flex-wrap gap-2">
+            <Text class="text-base font-semibold text-foreground" style={{ numberOfLines: 1 }}>
+              {row().name}
+            </Text>
+            <If when={row().name !== row().code}>
+              <Text class="text-xs text-muted-foreground">{row().code}</Text>
+            </If>
+            <If when={row().below}>
+              <View
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: CONFIRMED,
+                  paddingLeft: 6,
+                  paddingRight: 6,
+                  paddingTop: 2,
+                  paddingBottom: 2,
+                }}
+              >
+                <Text class="text-xs font-medium" style={{ color: "#ffffff", fontSize: 11 }}>
+                  买点区
+                </Text>
+              </View>
+            </If>
+          </View>
+          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+            {hasPrice() ? `现价 ${row().priceText} · 季线 ${fmtPrice(row().ma)}` : "等待行情数据"}
+          </Text>
+        </View>
+        <View style={{ alignItems: "flex-end", gap: 2, minWidth: 64 }}>
+          <Text
+            class="text-base font-semibold"
+            style={{
+              color: row().below ? CONFIRMED : row().failed && row().deviation === null ? colors.warning : QUIET,
+              fontVariant: ["tabular-nums"],
+              numberOfLines: 1,
+            }}
+          >
+            {row().deviationText}
+          </Text>
+          <If when={row().quarter !== null}>
+            <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+              {row().quarter ?? ""}
+            </Text>
+          </If>
+        </View>
+        <Icon icon={ChevronRight} size={16} tint={colors.faint} />
+      </View>
+
+      {/* 一条共用的 0 线：左半是负偏离，右半是正偏离 */}
+      <View class="flex-row items-center" style={{ height: 16 }}>
+        <View
+          style={{
+            flexGrow: row().below ? 50 - row().half : 50,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: TRACK,
+          }}
+        />
+        <View style={{ width: 1, height: 14, backgroundColor: colors.border }} />
+        <If
+          when={row().below}
+          else={
+            <View
+              style={{
+                flexGrow: row().half,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: FLAT,
+                minWidth: 2,
+              }}
+            />
+          }
+        >
+          <View
+            style={{
+              flexGrow: row().half,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: CONFIRMED,
+              minWidth: 2,
+            }}
+          />
+        </If>
+        <View
+          style={{
+            flexGrow: row().below ? 50 : 50 - row().half,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: TRACK,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function RowGroup(props: { rows: () => Row[]; onOpen: (code: string) => void }) {
+  return (
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 12,
+        backgroundColor: colors.card,
+        overflow: "hidden",
+      }}
+    >
+      <Each of={props.rows()} key={(row: Row) => `row-${row.code}`}>
+        {(row, index) => <DividendRow row={row} first={() => index() === 0} onOpen={props.onOpen} />}
+      </Each>
+    </View>
+  );
 }
 
 /** 季 K 买点：一条共用的 0 线，低于季线的往左长。 */
 export function DividendPage(props: { compact: () => boolean; onOpen: (code: string) => void; onAdd: () => void }) {
   const aboutOpen = signal(false);
+  const refreshing = signal(false);
 
   const rows = computed<Row[]>(() =>
     dividendList()
@@ -58,33 +203,42 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
   const above = computed(() => rows().filter((row) => row.deviation === null || row.deviation >= 0));
   const updated = () => latestLoadedAt(dividendList().map((entry) => entry.code));
 
+  async function refresh() {
+    if (refreshing()) return;
+    refreshing.set(true);
+    try {
+      await refreshDividends();
+    } finally {
+      refreshing.set(false);
+    }
+  }
+
   return (
-    <View class="gap-3">
-      <View class="flex-row items-center gap-2">
-        <Text class={props.compact() ? "text-lg font-semibold text-foreground" : "text-xl font-semibold text-foreground"}>
-          季 K 买点
+    <View class="gap-3" style={{ width: "100%", minWidth: 0 }}>
+      <View class="flex-row items-center flex-wrap gap-2">
+        <Text class="text-xs text-muted-foreground">
+          {`${dividendList().length} 只 · 低于季线 ${below().length} 只`}
         </Text>
-        <Text class="text-xs text-muted-foreground">{`${dividendList().length} 只`}</Text>
         <View class="flex-1" />
         <If when={updated() !== ""}>
           <Text class="text-xs text-muted-foreground">{`${updated()} 更新`}</Text>
         </If>
-        <View
-          onPress={() => loadDividends(true)}
-          role="button"
+        <IconButton
+          icon={Info}
+          accessibilityLabel="这条线怎么算"
+          onPress={() => aboutOpen.set(true)}
+        />
+        <IconButton
+          icon={RefreshCw}
           accessibilityLabel="刷新季 K 清单"
-          style={{ paddingLeft: 8, paddingRight: 8, paddingTop: 6, paddingBottom: 6 }}
-        >
-          <Text class="text-xs font-medium" style={{ color: colors.foreground }}>
-            刷新
-          </Text>
-        </View>
-        <View onPress={() => aboutOpen.set(true)} role="button" accessibilityLabel="这条线怎么算" style={{ padding: 6 }}>
-          <Icon icon={Info} size={16} tint={colors.mutedForeground} />
-        </View>
+          disabled={refreshing()}
+          onPress={() => void refresh()}
+        />
       </View>
 
-      <Text class="text-xs text-muted-foreground">季 MA10 = 最近 10 个季度收盘均值，低于它就在买点区</Text>
+      <Text class="text-xs text-muted-foreground">
+        季 K 的 MA10 = 最近 10 个季度收盘均值，低于它就在买点区
+      </Text>
 
       <If
         when={dividendList().length > 0}
@@ -97,32 +251,34 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
               <EmptyTitle>清单是空的</EmptyTitle>
               <EmptyDescription>把常看的红利股粘进来，低于季线 MA10 的会排到上面。</EmptyDescription>
             </EmptyHeader>
-            <Button onPress={props.onAdd}>导入季 K 买点</Button>
+            <Button icon={Plus} onPress={props.onAdd}>
+              导入季 K 买点
+            </Button>
           </Empty>
         }
       >
         <If when={below().length > 0}>
-          <View class="flex-row items-baseline gap-2" style={{ paddingTop: 6 }}>
+          <View class="flex-row items-baseline gap-2" style={{ paddingTop: 4 }}>
             <Text class="text-xs font-medium text-foreground">在季线下方</Text>
             <Text class="text-xs text-muted-foreground">{`${below().length}`}</Text>
             <View class="flex-1" />
             <Text class="text-xs text-muted-foreground">最深的一只排最前</Text>
           </View>
-          <Each of={below()} key={(row: Row) => `b-${row.code}`}>
-            {(row) => <DividendRow row={row} onOpen={props.onOpen} />}
-          </Each>
+          <View style={{ paddingTop: 6 }}>
+            <RowGroup rows={below} onOpen={props.onOpen} />
+          </View>
         </If>
 
         <If when={above().length > 0}>
-          <View class="flex-row items-baseline gap-2" style={{ paddingTop: 14 }}>
+          <View class="flex-row items-baseline gap-2" style={{ paddingTop: 12 }}>
             <Text class="text-xs font-medium text-foreground">在季线上方</Text>
             <Text class="text-xs text-muted-foreground">{`${above().length}`}</Text>
             <View class="flex-1" />
             <Text class="text-xs text-muted-foreground">条越长，离买点越远</Text>
           </View>
-          <Each of={above()} key={(row: Row) => `a-${row.code}`}>
-            {(row) => <DividendRow row={row} onOpen={props.onOpen} />}
-          </Each>
+          <View style={{ paddingTop: 6 }}>
+            <RowGroup rows={above} onOpen={props.onOpen} />
+          </View>
         </If>
       </If>
 
@@ -132,76 +288,11 @@ export function DividendPage(props: { compact: () => boolean; onOpen: (code: str
             <SheetTitle>这条线怎么算</SheetTitle>
             <SheetDescription>
               季 K 的 MA10 = 最近 10 个季度收盘价的均值，约 2 年半。收盘低于它就算进入买点区间，偏离 =（最新价 −
-              季 MA10）/ 季 MA10，负数表示向下偏离。清单是内置的常见高股息股票，只是候选池，不构成推荐。
+              季 MA10）/ 季 MA10，负数表示向下偏离。清单由你自己导入维护，只是候选池，不构成推荐。
             </SheetDescription>
           </SheetHeader>
         </SheetContent>
       </Sheet>
-    </View>
-  );
-}
-
-function DividendRow(props: { row: () => Row; onOpen: (code: string) => void }) {
-  return (
-    <View
-      class="border-b border-border"
-      style={{ paddingTop: 9, paddingBottom: 9 }}
-      onPress={() => props.onOpen(props.row().code)}
-      role="button"
-      accessibilityLabel={`${props.row().name} ${props.row().code}`}
-    >
-      <View class="flex-row items-baseline gap-2">
-        <Text class="text-sm font-semibold text-foreground">{props.row().name}</Text>
-        <If when={props.row().name !== props.row().code}>
-          <Text class="text-xs text-muted-foreground">{props.row().code}</Text>
-        </If>
-        <If when={props.row().below}>
-          <View style={{ borderRadius: 4, backgroundColor: CONFIRMED, paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 1 }}>
-            <Text class="text-xs font-medium" style={{ color: "#ffffff", fontSize: 10 }}>
-              买点区
-            </Text>
-          </View>
-        </If>
-        <View class="flex-1" />
-        <Text
-          class="text-xs font-medium"
-          style={{ width: 56, textAlign: "right", color: props.row().below ? CONFIRMED : QUIET }}
-        >
-          {props.row().deviationText}
-        </Text>
-        <Text class="text-xs text-muted-foreground" style={{ width: 52, textAlign: "right" }}>
-          {props.row().priceText}
-        </Text>
-      </View>
-
-      {/* 一条共用的 0 线：左半是负偏离，右半是正偏离 */}
-      <View class="flex-row items-center" style={{ height: 16, marginTop: 4 }}>
-        <View
-          style={{
-            flexGrow: props.row().below ? 50 - props.row().half : 50,
-            height: 3,
-            borderRadius: 2,
-            backgroundColor: "#eef0f3",
-          }}
-        />
-        <View style={{ width: 1, height: 16, backgroundColor: "#d6dbe1" }} />
-        <If
-          when={props.row().below}
-          else={
-            <View style={{ flexGrow: props.row().half, height: 5, borderRadius: 3, backgroundColor: "#c9ced6", minWidth: 2 }} />
-          }
-        >
-          <View style={{ flexGrow: props.row().half, height: 5, borderRadius: 3, backgroundColor: CONFIRMED }} />
-        </If>
-        <View
-          style={{
-            flexGrow: props.row().below ? 50 : 50 - props.row().half,
-            height: 3,
-            borderRadius: 2,
-            backgroundColor: "#eef0f3",
-          }}
-        />
-      </View>
     </View>
   );
 }

@@ -2,6 +2,7 @@ import { Canvas, Text, View } from "nsh";
 import { niceTicks, type ChartModel } from "../../domain/chart";
 import { fmtPercent, fmtPrice } from "../format";
 import { AXIS_TEXT, DOWN, GRID, maColor, marketColor, UP } from "../palette";
+import { colors } from "@/lib/ui/theme";
 
 const LAST_LINE = "#5c6672";
 
@@ -39,7 +40,7 @@ export function KLineChart(props: {
 
   return (
     <Canvas
-      style={{ height: props.height, backgroundColor: "#ffffff", borderRadius: 8 }}
+      style={{ height: props.height, backgroundColor: colors.card, borderRadius: 8 }}
       onStartShouldSetResponder={() => true}
       onResponderTerminationRequest={() => true}
       onResponderGrant={(event) => {

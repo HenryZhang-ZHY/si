@@ -119,6 +119,7 @@ test("mergeQuarter: the quarter and the price change, the rest stays", () => {
   expect(merged.quarter?.lastQuarter).toBe("2026Q2");
   expect(Math.round((merged.quarter?.ma ?? 0) * 1000) / 1000).toBe(9.8);
   expect(merged.price).toBe(8);
+  expect(merged.loadedAt).toBe("15:01:00");
   expect(merged.changePercent).toBe(previous.changePercent);
   expect(merged.ma).toEqual(previous.ma);
   expect(merged.bars).toEqual(previous.bars);

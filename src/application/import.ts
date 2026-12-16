@@ -57,3 +57,22 @@ export function onlyNewCodes(codes: readonly string[], existing: readonly string
   const known = new Set(existing);
   return codes.filter((code) => !known.has(code));
 }
+
+/**
+ * 把几份带 `code` 的清单合成一份不重复的代码清单，顺序按第一次出现。
+ *
+ * 自选和季 K 买点只是两份视图清单，行情更新看的是合起来的全部代码；
+ * 一只股票在不在自选里，不影响它该不该更新数据。
+ */
+export function trackedCodesOf(...groups: readonly (readonly { code: string }[])[]): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const group of groups) {
+    for (const item of group) {
+      if (seen.has(item.code)) continue;
+      seen.add(item.code);
+      codes.push(item.code);
+    }
+  }
+  return codes;
+}

@@ -1,4 +1,4 @@
-import { computed, effect, mount, safeArea, signal, View, windowSize } from "nsh";
+import { computed, effect, mount, platform, safeArea, signal, View, windowSize } from "nsh";
 import { Window } from "nsh/desktop";
 import { createNavStack } from "@/components/ui/nav-stack";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -77,16 +77,16 @@ function App() {
                 onClose={() => addOpen.set(false)}
                 hint={
                   homeTab() === "dividend"
-                    ? "季 K 的 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。一行一个代码，也可以粘贴一整段。"
-                    : "加进自选后，列表按「离触发多近」排。一行一个代码，也可以粘贴一整段。"
+                    ? "季 K 的 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。加进来的股票会自动更新行情；一行一个代码，也可以粘贴一整段。"
+                    : "加进自选后按「离触发多近」排，行情会自动更新；一行一个代码，也可以粘贴一整段。"
                 }
               />
             </View>
           </SheetContent>
         </Sheet>
 
-        {/* 顶部状态栏挡住滚动内容 */}
-        <If when={compact() && safeArea().top > 0}>
+        {/* 原生端顶部状态栏挡住滚动内容；Web 端由页面页头自己让出刘海区。 */}
+        <If when={compact() && platform.os !== "web" && safeArea().top > 0}>
           <View
             style={{
               position: "absolute",

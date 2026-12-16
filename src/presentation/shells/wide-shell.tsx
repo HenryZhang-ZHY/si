@@ -1,4 +1,5 @@
 import { Scroll, Text, View } from "nsh";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -11,12 +12,21 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { ChevronLeft, Icon } from "@/lib/ui/icons";
+import { ChevronLeft, Heart, Leaf, Plus, Icon, type IconNode } from "@/lib/ui/icons";
 import { colors } from "@/lib/ui/theme";
 import { favorites, homeTab, setHomeTab } from "../state/store";
 import { titleOf, type Route } from "../state/route";
 import { SymbolPage } from "../screens/SymbolPage";
 import { HomeSwitch } from "./home-switch";
+
+function SidebarLabel(props: { icon: IconNode; text: string }) {
+  return (
+    <View class="flex-row items-center gap-2">
+      <Icon icon={props.icon} size={16} tint={colors.mutedForeground} />
+      <Text class="text-sm">{props.text}</Text>
+    </View>
+  );
+}
 
 /** 宽窗口（平板 / 浏览器）：左边两栏切换，右边是列表或个股。 */
 export function WideShell(props: {
@@ -49,7 +59,7 @@ export function WideShell(props: {
                   props.onHome();
                 }}
               >
-                自选
+                <SidebarLabel icon={Heart} text="自选" />
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
@@ -60,7 +70,7 @@ export function WideShell(props: {
                   props.onHome();
                 }}
               >
-                季 K 买点
+                <SidebarLabel icon={Leaf} text="季 K 买点" />
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -69,7 +79,7 @@ export function WideShell(props: {
         <SidebarContent>
           <View style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8 }}>
             <Text class="text-xs text-muted-foreground">
-              列表在右边。点一行打开这只票，回到列表按「离触发多近」排好。
+              点一行打开这只票；列表按「离触发多近」排好。
             </Text>
           </View>
         </SidebarContent>
@@ -77,24 +87,40 @@ export function WideShell(props: {
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton onPress={props.onAdd}>添加代码</SidebarMenuButton>
+              <SidebarMenuButton onPress={props.onAdd}>
+                <SidebarLabel icon={Plus} text="添加代码" />
+              </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
 
       <SidebarInset>
-        <View class="flex-row items-center gap-2" style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 10, paddingBottom: 4 }}>
+        <View
+          class="flex-row items-center gap-2"
+          style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 6 }}
+        >
           <SidebarTrigger />
           <If when={props.route().name === "symbol"}>
-            <View class="flex-row items-center gap-1" onPress={props.onHome} role="button" accessibilityLabel="返回列表">
-              <Icon icon={ChevronLeft} size={16} tint={colors.mutedForeground} />
-              <Text class="text-xs text-muted-foreground">{titleOf({ name: "home" })}</Text>
-            </View>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={ChevronLeft}
+              onPress={props.onHome}
+              accessibilityLabel="返回列表"
+            >
+              {titleOf({ name: "home" })}
+            </Button>
+            <Text class="text-sm text-muted-foreground">/</Text>
+            <Text class="text-base font-semibold text-foreground" style={{ flexShrink: 1, numberOfLines: 1 }}>
+              {titleOf(props.route())}
+            </Text>
           </If>
-          <Text class="text-sm text-muted-foreground">{props.route().name === "home" ? titleOf(props.route()) : ""}</Text>
+          <If when={props.route().name === "home"}>
+            <Text class="text-base font-semibold text-foreground">{titleOf(props.route())}</Text>
+          </If>
         </View>
-        <Scroll class="flex-1">
+        <Scroll class="flex-1" keyboardDismissMode="on-drag">
           <View class="flex-row" style={{ width: "100%" }}>
             <View style={{ flexGrow: 1 }} />
             <View style={{ width: "100%", maxWidth: 960, paddingLeft: 20, paddingRight: 20, paddingTop: 8, paddingBottom: 24 }}>

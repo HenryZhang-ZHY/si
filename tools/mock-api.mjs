@@ -155,6 +155,28 @@ function quotePayload(code) {
   };
 }
 
+function eastmoneyKlinePayload(symbol, period) {
+  const code = symbol.replace(/^(sh|sz)/, "");
+  const rows = period === "month" ? monthlyBars(code) : dailyBars(code);
+  // 东财 kline 行：date,open,close,high,low,volume,amount,amplitude,changePercent,change,turnoverRate
+  let previous = null;
+  const klines = rows.map(([date, open, close, high, low, volume]) => {
+    const change = previous === null ? 0 : close - previous;
+    const changePercent = previous === null || previous === 0 ? 0 : (change / previous) * 100;
+    const amplitude = previous === null || previous === 0 ? 0 : ((high - low) / previous) * 100;
+    previous = close;
+    return `${date},${open},${close},${high},${low},${volume},${Math.round(volume * close)},${amplitude.toFixed(3)},${changePercent.toFixed(3)},${change.toFixed(3)},0`;
+  });
+  return {
+    rc: 0,
+    data: {
+      code,
+      name: NAMES[code] ?? code,
+      klines,
+    },
+  };
+}
+
 export async function installMocks(page, options = {}) {
   const quoteFails = options.quoteFails ?? false;
   await page.route("**/*", async (route) => {
@@ -169,6 +191,18 @@ export async function installMocks(page, options = {}) {
       const param = new URL(url).searchParams.get("param") ?? "";
       const [symbol, period = "day"] = param.split(",");
       return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(klinePayload(symbol, period)) });
+    }
+
+    if (url.includes("eastmoney.com") && url.includes("/api/qt/stock/kline/get")) {
+      const params = new URL(url).searchParams;
+      const secid = params.get("secid") ?? "1.601288";
+      const code = secid.includes(".") ? secid.split(".")[1] : secid;
+      const period = params.get("klt") === "103" ? "month" : "day";
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        body: JSON.stringify(eastmoneyKlinePayload(code, period)),
+      });
     }
 
     if (url.includes("eastmoney.com")) {
