@@ -1,10 +1,11 @@
 import { platform, safeArea, Scroll, signal, View } from "nsh";
 import { IconButton } from "@/components/ui/button";
 import { NavPage, NavStack, type NavStackState } from "@/components/ui/nav-stack";
-import { Plus } from "@/lib/ui/icons";
+import { Plus, RefreshCw } from "@/lib/ui/icons";
 import { header } from "@/lib/ui/theme";
 import { titleOf, type Route } from "../state/route";
 import {
+  favorites,
   homeTab,
   loadSymbol,
   refreshDividends,
@@ -66,7 +67,17 @@ export function MobileShell(props: {
           headerStyle={header.headerStyle}
           headerRight={
             page.name === "home" ? (
-              <IconButton icon={Plus} accessibilityLabel="添加代码" onPress={props.onAdd} />
+              <View class="flex-row items-center">
+                <If when={homeTab() === "watch" && favorites().length > 0}>
+                  <IconButton
+                    icon={RefreshCw}
+                    accessibilityLabel="刷新全部自选"
+                    disabled={homeRefreshing()}
+                    onPress={() => void refreshHome()}
+                  />
+                </If>
+                <IconButton icon={Plus} accessibilityLabel="添加代码" onPress={props.onAdd} />
+              </View>
             ) : undefined
           }
         >

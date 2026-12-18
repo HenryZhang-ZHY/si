@@ -1,11 +1,11 @@
 import { computed, signal, Text, View } from "nsh";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Segmented, SegmentedItem, SegmentedList } from "@/components/ui/segmented";
-import { ChevronRight, Heart, Plus, RefreshCw, Icon } from "@/lib/ui/icons";
+import { ChevronRight, Heart, Plus, Icon } from "@/lib/ui/icons";
 import { colors, focusRing } from "@/lib/ui/theme";
-import { favorites, refreshWatchlist } from "../state/store";
-import { latestLoadedAt, symbolView } from "../state/selectors";
+import { favorites } from "../state/store";
+import { symbolView } from "../state/selectors";
 import { fmtPercent, fmtPrice } from "../format";
 import { ARMED, CONFIRMED, QUIET, marketColor } from "../palette";
 import { breachDepth, fallToTrigger, nearestBelow } from "../../domain/distance";
@@ -13,6 +13,18 @@ import { StateChip } from "../ui/DistanceGauge";
 
 /** 一行的状态：先看有没有待确认，再看已确认，最后才是均线上方。 */
 type Phase = "armed" | "confirmed" | "above";
+type Filter = "all" | Phase;
+
+function parseFilter(value: string): Filter {
+  return value === "armed" || value === "confirmed" || value === "above" ? value : "all";
+}
+
+function filterLabel(value: Filter): string {
+  if (value === "armed") return "待确认";
+  if (value === "confirmed") return "已确认";
+  if (value === "above") return "均线上方";
+  return "全部";
+}
 
 interface Row {
   code: string;
@@ -197,72 +209,22 @@ function CompactRow(props: { row: () => Row; first: () => boolean; onOpen: (code
   );
 }
 
-/** 自选：一屏装下十几只，按「离触发多近」排。 */
+/** 自选：一屏装下十几只，顶部按四种状态直接切换，组内按「离触发多近」排。 */
 export function WatchPage(props: { compact: () => boolean; onOpen: (code: string) => void; onAdd: () => void }) {
-  const filter = signal<"all" | "near">("all");
-  const refreshing = signal(false);
+  const filter = signal<Filter>("all");
 
   const all = computed<Row[]>(() => favorites().map((favorite) => buildRow(favorite.code)));
 
-  const counts = computed(() => {
-    let armed = 0;
-    let confirmed = 0;
-    for (const row of all()) {
-      if (row.phase === "armed") armed += 1;
-      else if (row.phase === "confirmed") confirmed += 1;
-    }
-    return { armed, confirmed };
-  });
-
   const rows = computed<Row[]>(() => {
-    const list = filter() === "near" ? all().filter((row) => row.phase !== "above") : all();
+    const list = filter() === "all" ? all() : all().filter((row) => row.phase === filter());
     return [...list].sort((a, b) => {
       const order = STATE_ORDER[a.phase] - STATE_ORDER[b.phase];
       return order !== 0 ? order : a.gapPercent - b.gapPercent;
     });
   });
 
-  const updated = () => latestLoadedAt(favorites().map((favorite) => favorite.code));
-
-  async function refresh() {
-    if (refreshing()) return;
-    refreshing.set(true);
-    try {
-      await refreshWatchlist();
-    } finally {
-      refreshing.set(false);
-    }
-  }
-
   return (
     <View class="gap-3" style={{ width: "100%", minWidth: 0 }}>
-      <View class="flex-row items-center flex-wrap gap-2">
-        <Text class="text-xs text-muted-foreground">
-          {`${favorites().length} 只 · ${counts().armed} 待确认 · ${counts().confirmed} 已确认`}
-        </Text>
-        <View class="flex-1" />
-        <If when={updated() !== ""}>
-          <Text class="text-xs text-muted-foreground">{`${updated()} 更新`}</Text>
-        </If>
-        <IconButton
-          icon={RefreshCw}
-          accessibilityLabel="刷新全部自选"
-          disabled={refreshing()}
-          onPress={() => void refresh()}
-        />
-      </View>
-
-      <Segmented
-        value={filter()}
-        onValueChange={(value) => filter.set(value === "near" ? "near" : "all")}
-        style={{ width: "100%" }}
-      >
-        <SegmentedList fill>
-          <SegmentedItem value="all">{`全部 ${favorites().length}`}</SegmentedItem>
-          <SegmentedItem value="near">{`要看的 ${counts().armed + counts().confirmed}`}</SegmentedItem>
-        </SegmentedList>
-      </Segmented>
-
       <If
         when={favorites().length > 0}
         else={
@@ -272,7 +234,7 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
                 <Icon icon={Heart} size={24} tint={colors.mutedForeground} />
               </EmptyMedia>
               <EmptyTitle>还没有自选</EmptyTitle>
-              <EmptyDescription>把常看的股票代码粘进来，这里会按「离触发多近」排好。</EmptyDescription>
+              <EmptyDescription>把常看的股票代码粘进来，这里会按状态分好、按「离触发多近」排好。</EmptyDescription>
             </EmptyHeader>
             <Button icon={Plus} onPress={props.onAdd}>
               导入自选
@@ -280,110 +242,137 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
           </Empty>
         }
       >
+        <Segmented
+          value={filter()}
+          onValueChange={(value) => filter.set(parseFilter(value))}
+          style={props.compact() ? { width: "100%" } : undefined}
+        >
+          <SegmentedList fill={props.compact()}>
+            <SegmentedItem value="all">全部</SegmentedItem>
+            <SegmentedItem value="armed">待确认</SegmentedItem>
+            <SegmentedItem value="confirmed">已确认</SegmentedItem>
+            <SegmentedItem value="above">均线上方</SegmentedItem>
+          </SegmentedList>
+        </Segmented>
+
         <If
-          when={props.compact()}
+          when={rows().length > 0}
           else={
-            <View>
-              <View class="flex-row items-center border-b border-border" style={{ gap: 6, paddingBottom: 8 }}>
-                <View style={{ width: 3 }} />
-                <Text class="text-xs text-muted-foreground" style={{ flexGrow: 1 }}>
-                  名称
-                </Text>
-                <Text class="text-xs text-muted-foreground" style={{ width: 52, textAlign: "right" }}>
-                  现价
-                </Text>
-                <Text class="text-xs text-muted-foreground" style={{ width: 52, textAlign: "right" }}>
-                  涨跌
-                </Text>
-                <Text class="text-xs text-muted-foreground" style={{ width: 68, textAlign: "center" }}>
-                  状态
-                </Text>
-                <Text class="text-xs text-muted-foreground" style={{ width: 62, textAlign: "right" }}>
-                  距触发
-                </Text>
-              </View>
-              <Each of={rows()} key={(row: Row) => row.code}>
-                {(row) => (
-                  <View
-                    class="flex-row items-center border-b border-border"
-                    style={{
-                      gap: 6,
-                      minHeight: 52,
-                      paddingTop: 6,
-                      paddingBottom: 6,
-                    }}
-                    onPress={() => props.onOpen(row().code)}
-                    activeStyle={{ backgroundColor: colors.muted }}
-                    focusVisibleStyle={focusRing()}
-                    role="button"
-                    accessibilityLabel={`${row().name} ${row().code}`}
-                  >
-                    <View
-                      style={{
-                        width: 3,
-                        height: 26,
-                        borderRadius: 2,
-                        backgroundColor: phaseAccent(row().phase),
-                      }}
-                    />
-                    <View class="flex-row items-baseline gap-1" style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                      <Text class="text-sm font-semibold text-foreground">{row().name}</Text>
-                      <If when={row().name !== row().code}>
-                        <Text class="text-xs text-muted-foreground">{row().code}</Text>
-                      </If>
-                    </View>
-                    <Text class="text-sm font-medium" style={{ width: 52, textAlign: "right", color: row().priceColor }}>
-                      {row().loading ? "…" : row().price}
-                    </Text>
-                    <Text class="text-xs" style={{ width: 52, textAlign: "right", color: row().changeTone }}>
-                      {row().loading ? "" : row().change}
-                    </Text>
-                    <View style={{ width: 68, alignItems: "center" }}>
-                      <If
-                        when={!row().loading && (row().phase === "armed" || row().phase === "confirmed")}
-                        else={
-                          <Text class="text-xs" style={{ color: row().failed && row().price === "—" ? ARMED : QUIET }}>
-                            {stateLabel(row())}
-                          </Text>
-                        }
-                      >
-                        <StateChip
-                          tone={row().phase === "armed" ? "armed" : "confirmed"}
-                          text={row().stateText}
-                        />
-                      </If>
-                    </View>
-                    <Text
-                      class="text-xs font-medium"
-                      style={{ width: 62, textAlign: "right", color: row().gapColor }}
-                    >
-                      {row().loading ? "—" : row().gapText}
-                    </Text>
-                  </View>
-                )}
-              </Each>
+            <View style={{ alignItems: "center", gap: 10, paddingTop: 36, paddingBottom: 32 }}>
+              <Text class="text-sm text-muted-foreground">
+                {`当前没有「${filterLabel(filter())}」的股票`}
+              </Text>
+              <Button variant="outline" size="sm" onPress={() => filter.set("all")}>
+                查看全部
+              </Button>
             </View>
           }
         >
-          <View
-            style={{
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 12,
-              backgroundColor: colors.card,
-              overflow: "hidden",
-            }}
+          <If
+            when={props.compact()}
+            else={
+              <View>
+                <View class="flex-row items-center border-b border-border" style={{ gap: 6, paddingBottom: 8 }}>
+                  <View style={{ width: 3 }} />
+                  <Text class="text-xs text-muted-foreground" style={{ flexGrow: 1 }}>
+                    名称
+                  </Text>
+                  <Text class="text-xs text-muted-foreground" style={{ width: 52, textAlign: "right" }}>
+                    现价
+                  </Text>
+                  <Text class="text-xs text-muted-foreground" style={{ width: 52, textAlign: "right" }}>
+                    涨跌
+                  </Text>
+                  <Text class="text-xs text-muted-foreground" style={{ width: 68, textAlign: "center" }}>
+                    状态
+                  </Text>
+                  <Text class="text-xs text-muted-foreground" style={{ width: 62, textAlign: "right" }}>
+                    距触发
+                  </Text>
+                </View>
+                <Each of={rows()} key={(row: Row) => row.code}>
+                  {(row) => (
+                    <View
+                      class="flex-row items-center border-b border-border"
+                      style={{
+                        gap: 6,
+                        minHeight: 52,
+                        paddingTop: 6,
+                        paddingBottom: 6,
+                      }}
+                      onPress={() => props.onOpen(row().code)}
+                      activeStyle={{ backgroundColor: colors.muted }}
+                      focusVisibleStyle={focusRing()}
+                      role="button"
+                      accessibilityLabel={`${row().name} ${row().code}`}
+                    >
+                      <View
+                        style={{
+                          width: 3,
+                          height: 26,
+                          borderRadius: 2,
+                          backgroundColor: phaseAccent(row().phase),
+                        }}
+                      />
+                      <View class="flex-row items-baseline gap-1" style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
+                        <Text class="text-sm font-semibold text-foreground">{row().name}</Text>
+                        <If when={row().name !== row().code}>
+                          <Text class="text-xs text-muted-foreground">{row().code}</Text>
+                        </If>
+                      </View>
+                      <Text class="text-sm font-medium" style={{ width: 52, textAlign: "right", color: row().priceColor }}>
+                        {row().loading ? "…" : row().price}
+                      </Text>
+                      <Text class="text-xs" style={{ width: 52, textAlign: "right", color: row().changeTone }}>
+                        {row().loading ? "" : row().change}
+                      </Text>
+                      <View style={{ width: 68, alignItems: "center" }}>
+                        <If
+                          when={!row().loading && (row().phase === "armed" || row().phase === "confirmed")}
+                          else={
+                            <Text class="text-xs" style={{ color: row().failed && row().price === "—" ? ARMED : QUIET }}>
+                              {stateLabel(row())}
+                            </Text>
+                          }
+                        >
+                          <StateChip
+                            tone={row().phase === "armed" ? "armed" : "confirmed"}
+                            text={row().stateText}
+                          />
+                        </If>
+                      </View>
+                      <Text
+                        class="text-xs font-medium"
+                        style={{ width: 62, textAlign: "right", color: row().gapColor }}
+                      >
+                        {row().loading ? "—" : row().gapText}
+                      </Text>
+                    </View>
+                  )}
+                </Each>
+              </View>
+            }
           >
-            <Each of={rows()} key={(row: Row) => row.code}>
-              {(row, index) => (
-                <CompactRow
-                  row={row}
-                  first={() => index() === 0}
-                  onOpen={props.onOpen}
-                />
-              )}
-            </Each>
-          </View>
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 12,
+                backgroundColor: colors.card,
+                overflow: "hidden",
+              }}
+            >
+              <Each of={rows()} key={(row: Row) => row.code}>
+                {(row, index) => (
+                  <CompactRow
+                    row={row}
+                    first={() => index() === 0}
+                    onOpen={props.onOpen}
+                  />
+                )}
+              </Each>
+            </View>
+          </If>
         </If>
       </If>
     </View>

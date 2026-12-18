@@ -1,8 +1,8 @@
 {
   "name": "si",
   "id": "dev.si.madivergence",
-  "version": "0.6.0",
-  "build": 9,
+  "version": "0.7.0",
+  "build": 10,
   "nsh": ">=0.8, <0.9",
   "icon": "icon.png",
   "appearance": "light",

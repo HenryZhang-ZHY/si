@@ -1,5 +1,5 @@
-import { Scroll, Text, View } from "nsh";
-import { Button } from "@/components/ui/button";
+import { Scroll, signal, Text, View } from "nsh";
+import { Button, IconButton } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -12,9 +12,9 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { ChevronLeft, Heart, Leaf, Plus, Icon, type IconNode } from "@/lib/ui/icons";
+import { ChevronLeft, Heart, Leaf, Plus, RefreshCw, Icon, type IconNode } from "@/lib/ui/icons";
 import { colors } from "@/lib/ui/theme";
-import { favorites, homeTab, setHomeTab } from "../state/store";
+import { favorites, homeTab, refreshWatchlist, setHomeTab } from "../state/store";
 import { titleOf, type Route } from "../state/route";
 import { SymbolPage } from "../screens/SymbolPage";
 import { HomeSwitch } from "./home-switch";
@@ -36,11 +36,23 @@ export function WideShell(props: {
   onHome: () => void;
   onAdd: () => void;
 }) {
+  const refreshing = signal(false);
+
   /** 当前打开的那只股票，没打开就是空串。 */
   const routeCode = () => {
     const current = props.route();
     return current.name === "symbol" ? current.code : "";
   };
+
+  async function refreshWatch() {
+    if (refreshing()) return;
+    refreshing.set(true);
+    try {
+      await refreshWatchlist();
+    } finally {
+      refreshing.set(false);
+    }
+  }
 
   return (
     <SidebarProvider>
@@ -118,6 +130,15 @@ export function WideShell(props: {
           </If>
           <If when={props.route().name === "home"}>
             <Text class="text-base font-semibold text-foreground">{titleOf(props.route())}</Text>
+          </If>
+          <If when={props.route().name === "home" && homeTab() === "watch"}>
+            <View class="flex-1" />
+            <IconButton
+              icon={RefreshCw}
+              accessibilityLabel="刷新全部自选"
+              disabled={refreshing()}
+              onPress={() => void refreshWatch()}
+            />
           </If>
         </View>
         <Scroll class="flex-1" keyboardDismissMode="on-drag">
