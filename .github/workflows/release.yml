@@ -76,7 +76,9 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           base_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-          git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > release-notes.md || true
+          # actions/checkout 会把本地 tag 改写成指向 commit 的轻量 tag，这里重新取回带正文的 annotated tag。
+          git fetch --force --no-tags origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git for-each-ref --format='%(contents:body)' "refs/tags/${GITHUB_REF_NAME}" > release-notes.md
           notes_args=()
           if [ -s release-notes.md ]; then
             notes_args=(--notes release-notes.md)
