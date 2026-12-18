@@ -1,8 +1,8 @@
 {
   "name": "si",
   "id": "dev.si.madivergence",
-  "version": "0.5.0",
-  "build": 8,
+  "version": "0.6.0",
+  "build": 9,
   "nsh": ">=0.8, <0.9",
   "icon": "icon.png",
   "appearance": "light",
@@ -16,6 +16,9 @@
     }
   },
   "theme": "./theme.json",
+  "updater": {
+    "github": "HenryZhang-ZHY/si"
+  },
   "resolve": {
     "alias": {
       "@": "./"

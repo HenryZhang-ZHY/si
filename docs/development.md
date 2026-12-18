@@ -107,6 +107,8 @@ await installMocks(page); // Playwright page.route 拦截行情请求
 - `tools/mobile-shots.mjs [url] [outDir]`：用 `playwright-core` 截图；需要 `CHROME_PATH`（Chrome/Chromium 路径）
 - `tools/mock-api.mjs`：mock 行情网关（日线/月线/资金流）
 
+应用内更新使用 NSH 原生 `nsh/updater` 的 `promptForUpdate`（见 `App.tsx`），Release 的 `latest.json` 由 `nsh update-manifest` 生成；发布与更新行为见 [release.md](release.md)。
+
 文档截图使用的 mock 代码：`601288 农业银行`、`600036 招商银行`、`600900 长江电力`、`601006 大秦铁路`、`600028 中国石化`、`600690 海尔智家`、`601088 中国神华`。
 
 ## 提交前检查

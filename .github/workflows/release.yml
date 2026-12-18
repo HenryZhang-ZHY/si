@@ -20,6 +20,8 @@ jobs:
       NSH_VERSION: v0.8.1
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -68,10 +70,37 @@ jobs:
           cp out/si.apk "si-${version}-arm64.apk"
           rm -f "$RUNNER_TEMP/release.keystore"
 
+      - name: Build update manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          base_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > release-notes.md || true
+          notes_args=()
+          if [ -s release-notes.md ]; then
+            notes_args=(--notes release-notes.md)
+          fi
+          nsh update-manifest --entry . \
+            --link "android=${base_url}/si-${version}-arm64.apk" \
+            --base-url "$base_url" \
+            "${notes_args[@]}" \
+            -o out
+          cp out/latest.json latest.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: si-android
           path: si-*-arm64.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: si-update-manifest
+          path: |
+            latest.json
+            release-notes.md
           if-no-files-found: error
 
   publish:
@@ -86,5 +115,8 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: assets/*
-          fail_on_unmatched_files: false
+          body_path: assets/release-notes.md
+          files: |
+            assets/si-*-arm64.apk
+            assets/latest.json
+          fail_on_unmatched_files: true

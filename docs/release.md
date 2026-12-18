@@ -15,35 +15,64 @@
 git status
 npm run check && nsh test .
 
-# 2. 升版本号（示例：0.5.0 / build 8）
-npm version 0.5.0 --no-git-tag-version
-# 修改 nsh.json："version": "0.5.0", "build": 8
+# 2. 升版本号（示例：0.6.0 / build 9）
+npm version 0.6.0 --no-git-tag-version
+# 修改 nsh.json："version": "0.6.0", "build": 9
 # 检查 README / docs 中硬编码的版本号（如果有）
 
-# 3. 提交并打 tag
+# 3. 提交并打 tag（tag 正文会作为 Release 说明和 latest.json 的 notes）
 git add -A
-git commit -m "chore: 0.5.0"
-git tag -a v0.5.0 -m "si 0.5.0"
+git commit -m "chore: 0.6.0"
+git tag -a v0.6.0 -m "si 0.6.0" -m "$(cat release-notes.md)"
 git push origin main
-git push origin v0.5.0
+git push origin v0.6.0
 ```
 
-推送 `main` 触发 [pages.yml](../.github/workflows/pages.yml)（构建 Web 并发布到 GitHub Pages）；推送 `v*` 触发 [release.yml](../.github/workflows/release.yml)（构建 Android APK 并发布 GitHub Release）。
+推送 `main` 触发 [pages.yml](../.github/workflows/pages.yml)（构建 Web 并发布到 GitHub Pages）；推送 `v*` 触发 [release.yml](../.github/workflows/release.yml)（构建 Android APK、生成 `latest.json`、发布 GitHub Release，并同时更新 Release 说明）。
 
 发布后检查：
 
 ```bash
 gh run list -L 5
-gh release view v0.5.0 --json assets,url
+gh release view v0.6.0 --json assets,url
+# assets 里应包含 si-<version>-arm64.apk 和 latest.json
 # release.yml 的 Package 步骤会运行 apksigner verify --print-certs 打印签名证书
 gh run view <release-run-id> --log | grep -A3 "SHA-256"
 ```
 
-Release 说明可以本地写好 markdown 后更新：
+Release 说明直接来自 tag 的正文（`git tag -a ... -m "标题" -m "正文"`），workflow 会同时写入 GitHub Release 和 `latest.json` 的 `notes`；需要纠正时可以再手动更新：
 
 ```bash
-gh release edit v0.5.0 --title "v0.5.0" --notes-file release-notes.md
+gh release edit v0.6.0 --title "v0.6.0" --notes-file release-notes.md
 ```
+
+### 应用内更新（NSH 原生 updater）
+
+项目使用 NSH 自带的更新能力，不自建更新 UI 或下载器：
+
+- `nsh.json` 配置：
+  ```json
+  "updater": {
+    "github": "HenryZhang-ZHY/si"
+  }
+  ```
+  App 启动时读取 `https://github.com/HenryZhang-ZHY/si/releases/latest/download/latest.json`。
+- `App.tsx` 在 Android 上调用 `promptForUpdate({ quiet: true, locale: "zh-CN" })`：
+  - 无更新 / 检查失败 / 用户跳过该版本时静默，不打扰；
+  - 有新版本时显示 NSH 原生提示（版本、更新说明、跳过此版本 / 稍后提醒 / 安装更新）；
+  - Android 上 `canInstall` 为 false，点「安装更新」会打开 manifest 中 `platforms.android.url` 指向的 APK 链接；下载后由系统安装器覆盖安装；
+  - Web 和开发运行自动跳过（Web 由 Pages 部署直接更新）。
+- Release workflow 在 `v*` tag 上：
+  1. 把 tag 正文（`%(contents:body)`）写到 `release-notes.md`；
+  2. 运行 `nsh update-manifest --entry . --link android=<APK URL> --base-url <Release URL> --notes release-notes.md -o out` 生成 `latest.json`；
+  3. 把 `si-<version>-arm64.apk`、`latest.json` 一起上传到 GitHub Release，把 `release-notes.md` 作为 Release 正文。
+- 当前没有配置 `updater.publicKey`，走 GitHub Releases 的 HTTPS 资产信任（官方支持的无签名 manifest 模式）；如果以后要独立校验 manifest，可以用 `nsh keygen` 生成 update 密钥、把公钥写入 `nsh.json` 的 `updater.publicKey`，并在 workflow 里给 `update-manifest` 加 `--key`（密钥放 GitHub Actions Secret）。
+
+升级兼容注意：
+
+- `updater` 配置是在打包时写进 APK 的；**0.6.0 是第一个支持 App 内更新检查的版本**，0.5.0 用户需要手动装一次 0.6.0，之后才会收到应用内提示。
+- 应用内更新仍遵守包名不变、`build` 递增、签名一致；每次发版都要递增 `nsh.json` 的 `build`。
+- 当前未启用 NSH OTA（TSX 签名包）。OTA 能免重装更新 TSX，但需要 root / release / update 三套密钥、证书轮换，并在代码里显式调用 `checkForPackage` / `downloadPackage`，与本项目「只用原生整包更新提示」的目标不同；需要时再单独设计。
 
 ## Android 签名（固定发布密钥）
 

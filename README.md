@@ -28,7 +28,9 @@ Native Shell（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/sto
 
 更细的安装、从源码运行和首次上手见 [docs/getting-started.md](docs/getting-started.md)。
 
-> 从 0.5.0 起 Android 包使用固定发布签名，以后新版本可以直接覆盖安装并保留数据。0.4.0 及更早版本使用临时调试签名，升级到 0.5.0 时需要最后卸载一次；详见 [docs/release.md](docs/release.md)。
+> 从 0.5.0 起 Android 包使用固定发布签名，以后新版本可以直接覆盖安装并保留数据。0.4.0 及更早版本使用临时调试签名，升级到 0.5.0 时需要最后卸载一次。
+>
+> 从 0.6.0 起 Android 端接入 NSH 原生更新提示：启动时静默检查 GitHub Releases 的 `latest.json`，有新版本时弹出系统提示，点更新会打开 APK 下载；Web 版随部署自动更新。详见 [docs/release.md](docs/release.md)。
 
 ## 三分钟上手
 

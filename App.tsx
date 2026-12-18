@@ -1,5 +1,6 @@
 import { computed, effect, mount, platform, safeArea, signal, View, windowSize } from "nsh";
 import { Window } from "nsh/desktop";
+import { promptForUpdate } from "nsh/updater";
 import { createNavStack } from "@/components/ui/nav-stack";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { colors } from "@/lib/ui/theme";
@@ -26,6 +27,14 @@ function App() {
   });
 
   void hydrate();
+
+  // NSH 原生更新提示：Android 上检查 GitHub Release 的 latest.json，
+  // 有新版本时弹出系统样式提示并打开下载链接；Web / 开发环境自动跳过。
+  effect(() => {
+    if (platform.os === "android") {
+      void promptForUpdate({ quiet: true, locale: "zh-CN" });
+    }
+  });
 
   // 窄窗里从个股回到列表时，保证栈里有一个列表页可以退。
   effect(() => {
