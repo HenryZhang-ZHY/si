@@ -40,7 +40,7 @@ gh release view v0.6.0 --json assets,url
 gh run view <release-run-id> --log | grep -A3 "SHA-256"
 ```
 
-Release 说明直接来自 tag 的正文（`git tag -a ... -m "标题" -m "正文"`），workflow 会同时写入 GitHub Release 和 `latest.json` 的 `notes`；需要纠正时可以再手动更新：
+Release 说明直接来自 tag 的正文（`git tag -a ... -m "标题" -m "正文"`），workflow 会同时写入 GitHub Release 和 `latest.json` 的 `notes`。**正文必须简短**（会显示在手机应用内更新弹窗里，规则见 [AGENTS.md](../AGENTS.md)：最多 3 条短句、总长 ≤ 80 个汉字，不写标题/表格/安装说明）。需要纠正时可以再手动更新（同时更新 `latest.json` 资产里的 `notes`）：
 
 ```bash
 gh release edit v0.6.0 --title "v0.6.0" --notes-file release-notes.md
