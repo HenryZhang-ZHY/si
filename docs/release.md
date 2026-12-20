@@ -157,7 +157,7 @@ npm run package:web          # 输出 .nsh/out/si
 node tools/serve.mjs .nsh/out/si 8899
 ```
 
-生产 CSP 需要：`script-src 'self' 'wasm-unsafe-eval' blob: 'unsafe-inline'`。
+生产 CSP 需要：`script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:`（nsh 0.10.1 打包时的提示）。
 
 ## 常见问题
 

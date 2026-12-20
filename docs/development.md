@@ -2,7 +2,7 @@
 
 ## 环境准备
 
-- [NSH](https://nsh.dev/docs/installation) **0.8.x**（`nsh.json` 要求 `>=0.8, <0.9`）
+- [NSH](https://nsh.dev/docs/installation) **0.10.x**（`nsh.json` 要求 `>=0.10, <0.11`）
 - Node.js（安装 `stock-sdk` 依赖；CI 用 Node 22）
 - 打 Android 包时还需要 Android SDK（platforms;android-35、build-tools;35.0.0）和 JDK
 - 重新生成图标需要 `rsvg-convert`（librsvg）

@@ -3,7 +3,7 @@
   "id": "dev.si.madivergence",
   "version": "0.7.0",
   "build": 10,
-  "nsh": ">=0.8, <0.9",
+  "nsh": ">=0.10, <0.11",
   "icon": "icon.png",
   "appearance": "light",
   "timeZones": ["Asia/Shanghai"],

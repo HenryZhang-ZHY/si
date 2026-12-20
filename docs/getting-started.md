@@ -28,7 +28,7 @@ https://henryzhang-zhy.github.io/si/
 
 需要：
 
-- [NSH](https://nsh.dev/docs/installation) **0.8.x**（`nsh.json` 要求 `>=0.8, <0.9`）
+- [NSH](https://nsh.dev/docs/installation) **0.10.x**（`nsh.json` 要求 `>=0.10, <0.11`）
 - Node.js（安装 `stock-sdk` 依赖）
 
 ```bash

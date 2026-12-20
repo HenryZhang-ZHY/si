@@ -32,8 +32,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # nsh.json 支持 >=0.8, <0.9；钉住测过的版本，免得 0.9 一发布 CI 就挂。
-      NSH_VERSION: v0.8.1
+      # nsh.json 支持 >=0.10, <0.11；钉住测过的版本，免得 0.11 一发布 CI 就挂。
+      NSH_VERSION: v0.10.1
     steps:
       - uses: actions/checkout@v4
 
