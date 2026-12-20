@@ -15,10 +15,10 @@ src/presentation/                     表现层 / 界面适配器
         │  只依赖 application 的用例接口 / domain 的类型与规则
         ▼
 src/application/                      应用层（用例编排 + 端口）
-  use-cases/workspace.ts                启动恢复：设置 + 两张清单 + 摘要缓存
+  use-cases/workspace.ts                启动恢复：设置 + 股票池 + 摘要缓存
   use-cases/symbols.ts                  拉日线/月线 → 摘要 → 落盘 → 同步名称；同代码串行
-  use-cases/imports.ts                  批量导入：解析、并发、失败逐条、写清单
-  use-cases/watchlists.ts               清单增删改、收藏切换（串行队列避免丢更新）
+  use-cases/imports.ts                  一次导入：解析、并发、失败逐条、全部跑完写一次池子
+  use-cases/pool.ts                     股票池增删改、批量删除、收藏切换（串行队列避免丢更新）
   use-cases/settings.ts                 均线、作废开关、首页标签页设置
   ports/                                驱动端口：MarketGateway / 三个 Repository 接口
   summarise.ts                          一次拉取 → 摘要（应用层读模型装配，纯函数）
@@ -32,14 +32,14 @@ src/domain/                           领域层（零框架依赖，纯 TypeScri
   distance.ts                           ★ 距离规则：还差多少触发、破多深、离均线多远
   ma-periods.ts                         均线周期值对象规则：2–500、最多 6 条、排序去重
   symbol-code.ts                        股票代码值对象与粘贴文本解析
-  symbol-name.ts                        名称可信度规则：接口 > 收藏 > 缓存 > 季 K 清单 > 代码
+  symbol-name.ts                        名称可信度规则：接口 > 池子 > 缓存 > 代码
   analysis-settings.ts                  分析设置值对象（均线 + 是否回到 MA 上方作废）
-  watchlist.ts                          自选 / 季 K 清单领域模型：追加、移除、改名、在跟代码合集
+  watchlist.ts                          股票池领域模型：追加、移除、批量删除、改名、旧清单合并迁移
   chart.ts / bar.ts / sma.ts            纯数据模型与计算
 
 src/infrastructure/                   基础设施层（实现 application 的端口）
   stock-market-gateway.ts               MarketGateway ← stock-sdk（日线/月线/名称/资金流，重试）
-  nsh-storage.ts                        三个 Repository ← NSH Storage（键名、版本、坏数据兜底）
+  nsh-storage.ts                        Repository ← NSH Storage（键名、版本、旧键迁移、坏数据兜底）
 ```
 
 ## 依赖规则（`tools/check-layers.mjs` 强制）
@@ -73,28 +73,28 @@ src/infrastructure/                   基础设施层（实现 application 的�
        ├─ MarketGateway.fetchDaily(code)             ← infrastructure/stock-sdk
        ├─ summarise(snapshot, settings, previous)    ← application 装配 + domain 规则
        ├─ SummaryRepository.write(summary)           ← infrastructure/nsh-storage
-       └─ WatchlistUseCases.renameSymbol(code, name) ← 领域改名规则 + 仓储落盘
+       └─ PoolUseCases.renameSymbol(code, name) ← 领域改名规则 + 仓储落盘
   → store.ts 把 SymbolUpdate 写进 signals
   → selectors.ts + view-models.ts 得到只读模型
   → screens/* 渲染
 ```
 
 同一只股票的日线和月线刷新在应用层用 per-code 串行锁保护，避免两份摘要互相覆盖；
-清单和设置的读改写也各自有串行队列，避免并发丢失更新。
+股票池和设置的读改写也各自有串行队列，避免并发丢失更新。
 
 ## DDD 概念映射
 
 - **值对象**：`SymbolCode`（`symbol-code.ts`）、`AnalysisSettings`（`analysis-settings.ts`）、均线周期规则（`ma-periods.ts`）、`QuarterBar`（`quarterly.ts`）。
-- **领域模型**：`WatchlistEntry` / `Watchlists`（`watchlist.ts`）及清单纯操作；`Bar`（`bar.ts`）、`ChartModel`（`chart.ts`）。
+- **领域模型**：`WatchlistEntry` / `Pool`（`watchlist.ts`）及池子纯操作与旧清单合并；`Bar`（`bar.ts`）、`ChartModel`（`chart.ts`）。
 - **领域服务**：`analyzeMa` / `analyzeAll` / `recentSignals`（背离状态机）、`toQuarterly` / `analyseQuarters`（季 K）、`fallToTrigger` / `breachDepth` / `nearestBelow`（距离）。
-- **应用用例**：恢复工作区、刷新个股、刷新季线、导入自选、导入季 K、增删清单、切换收藏、更新设置。
-- **端口 / 适配器**：`MarketGateway`、`SummaryRepository`、`WatchlistRepository`、`SettingsRepository` 定义在 `application/ports/`；`stock-sdk` 和 NSH Storage 只在 `infrastructure/` 实现。
+- **应用用例**：恢复工作区、刷新个股、刷新季线、导入池子、增删池子、切换收藏、更新设置。
+- **端口 / 适配器**：`MarketGateway`、`SummaryRepository`、`PoolRepository`、`SettingsRepository` 定义在 `application/ports/`；`stock-sdk` 和 NSH Storage 只在 `infrastructure/` 实现。
 - **读模型**：`SymbolSummary` 是落盘的行情摘要（应用层装配）；`SymbolState` / `DividendState` 是展示层视图模型。
 
 ## 测试
 
 - **领域规则**：`src/domain/*.test.ts`，纯函数单测（背离状态机、季线、距离、周期、代码、清单、名字）。
-- **应用用例**：`src/application/use-cases/use-cases.test.ts`，用内存假仓储 + 假行情网关测试 restore / 刷新 / 导入 / 收藏 / 设置 / 并发顺序，不启动界面也不碰真实网络与存储。
+- **应用用例**：`src/application/use-cases/use-cases.test.ts`，用内存假仓储 + 假行情网关测试 restore / 刷新 / 导入 / 删除 / 收藏 / 设置 / 并发顺序，不启动界面也不碰真实网络与存储。
 - **展示读模型**：`src/presentation/state/view-models.test.ts`，测缓存/实时/失败/设置变更下的显示结果。
 - 每次跑 `npm run check` 会先过 `nsh check` 再过 `node tools/check-layers.mjs` 的分层守卫。
 

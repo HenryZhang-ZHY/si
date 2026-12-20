@@ -17,7 +17,7 @@ nsh run .                   # 本机窗口开发（热更新）
 nsh run . --target web      # 浏览器调试
 nsh run . --target android  # 装到手机/模拟器调试
 
-nsh test .                  # 单元测试（72 个）
+nsh test .                  # 单元测试（78 个）
 npm run check               # 类型检查 + 分层守卫
 npm run package:web         # 打 Web 静态站 → .nsh/out/si（或 -o 指定目录）
 npm run package:android     # 打 arm64 APK → .nsh/out/si.apk
