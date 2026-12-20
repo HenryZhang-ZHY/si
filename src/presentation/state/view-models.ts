@@ -42,7 +42,7 @@ export interface SymbolState {
   bars: Bar[];
 }
 
-/** 季 K 清单里的一行现在该显示什么。 */
+/** 季 K 屏的一行（池子里一只股票）现在该显示什么。 */
 export interface DividendState {
   code: string;
   name: string;
@@ -191,7 +191,9 @@ export function resolveDividendState(input: {
     };
   }
 
-  const quarter = cached?.quarter ?? null;
+  // 正在读或这次没取到季线：不留旧偏离，也不退回日线摘要里那份季线，
+  // 屏幕上放进「未取到季线」，只留名称和现价，不算进「在季线上方」。
+  const quarter = input.pending || input.error ? null : (cached?.quarter ?? null);
   return {
     code: input.code,
     name: input.name,
@@ -201,6 +203,6 @@ export function resolveDividendState(input: {
     quarter: quarter?.lastQuarter ?? null,
     fromCache: cached !== undefined,
     failed: input.error,
-    loading: cached === undefined && input.pending,
+    loading: input.pending,
   };
 }

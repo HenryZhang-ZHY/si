@@ -2,9 +2,9 @@ import { computed, effect, mount, platform, safeArea, signal, View, windowSize }
 import { Window } from "nsh/desktop";
 import { promptForUpdate } from "nsh/updater";
 import { createNavStack } from "@/components/ui/nav-stack";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { colors } from "@/lib/ui/theme";
-import { configureStore, homeTab, hydrate, importDividends, importFavorites } from "./src/presentation/state/store";
+import { configureStore, hydrate, setHomeTab } from "./src/presentation/state/store";
 import { createAppContainer } from "./src/app/container";
 import type { Route } from "./src/presentation/state/route";
 import { WideShell } from "./src/presentation/shells/wide-shell";
@@ -75,21 +75,15 @@ function App() {
         </If>
 
         <Sheet open={addOpen()} onOpenChange={(event) => addOpen.set(event.open)}>
-          <SheetContent side="bottom">
-            <SheetHeader>
-              <SheetTitle>{homeTab() === "dividend" ? "导入季 K 买点" : "导入自选"}</SheetTitle>
-            </SheetHeader>
-            <View style={{ paddingTop: 12 }}>
+          <SheetContent side="bottom" accessibilityLabel="添加代码">
+            <View style={{ paddingTop: 4 }}>
               <ImportSymbols
-                run={(text, onProgress) =>
-                  homeTab() === "dividend" ? importDividends(text, onProgress) : importFavorites(text, onProgress)
-                }
-                onClose={() => addOpen.set(false)}
-                hint={
-                  homeTab() === "dividend"
-                    ? "季 K 的 MA10 = 最近 10 个季度收盘均值，低于它就是买点区。加进来的股票会自动更新行情；一行一个代码，也可以粘贴一整段。"
-                    : "加进自选后按「离触发多近」排，行情会自动更新；一行一个代码，也可以粘贴一整段。"
-                }
+                open={addOpen}
+                onGo={(tab) => {
+                  setHomeTab(tab);
+                  addOpen.set(false);
+                  goHome();
+                }}
               />
             </View>
           </SheetContent>

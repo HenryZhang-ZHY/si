@@ -156,3 +156,41 @@ test("resolveDividendState: live quarters give the deviation, cache gives the la
   expect(cached.quarter).toBe("2024Q4");
   expect(cached.deviation).toBe(-18.37);
 });
+
+test("resolveDividendState: a failed quarterly fetch gives no deviation, so it is not counted as above the line", () => {
+  const failedRow = resolveDividendState({
+    code: "601288",
+    name: "农业银行",
+    cached: previousSummary({ price: 9.8, quarter: { ma: 9.8, deviation: -18.37, lastQuarter: "2024Q4" } }),
+    pending: false,
+    error: true,
+  });
+  expect(failedRow.failed).toBe(true);
+  expect(failedRow.deviation).toBeNull();
+  expect(failedRow.ma).toBeNull();
+  expect(failedRow.quarter).toBeNull();
+  expect(failedRow.price).toBe(9.8);
+  expect(failedRow.loading).toBe(false);
+});
+
+test("resolveDividendState: a pending fetch is a loading row and gives no deviation, even with a cached quarter", () => {
+  const waiting = resolveDividendState({
+    code: "601288",
+    name: "农业银行",
+    pending: true,
+    error: false,
+  });
+  expect(waiting.loading).toBe(true);
+  expect(waiting.deviation).toBeNull();
+
+  const refreshing = resolveDividendState({
+    code: "601288",
+    name: "农业银行",
+    cached: previousSummary({ price: 9.8, quarter: { ma: 9.8, deviation: -18.37, lastQuarter: "2024Q4" } }),
+    pending: true,
+    error: false,
+  });
+  expect(refreshing.loading).toBe(true);
+  expect(refreshing.deviation).toBeNull();
+  expect(refreshing.price).toBe(9.8);
+});

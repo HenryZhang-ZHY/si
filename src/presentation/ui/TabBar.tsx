@@ -1,24 +1,24 @@
 import { computed, safeArea, Text, View } from "nsh";
 import { Icon, Heart, Leaf, type IconNode } from "@/lib/ui/icons";
 import { colors, focusRing, font, stroke } from "@/lib/ui/theme";
-import { dividendList, favorites } from "../state/store";
+import { pool } from "../state/store";
 import { dividendView, symbolView } from "../state/selectors";
 import { ARMED, CONFIRMED } from "../palette";
 
-/** 自选里需要盯的只数：有待确认或已确认信号。 */
+/** 池子里需要盯的只数：有待确认或已确认信号。 */
 const watchAlerts = computed(() => {
   let count = 0;
-  for (const item of favorites()) {
+  for (const item of pool()) {
     const view = symbolView(item.code);
     if (view.ma.some((line) => line.phase === "armed" || line.phase === "confirmed")) count += 1;
   }
   return count;
 });
 
-/** 季 K 清单里跌到季线 MA10 下方的只数。 */
+/** 池子里跌到季线 MA10 下方的只数。 */
 const dividendZones = computed(() => {
   let count = 0;
-  for (const item of dividendList()) {
+  for (const item of pool()) {
     const view = dividendView(item.code);
     if (view.deviation !== null && view.deviation < 0) count += 1;
   }

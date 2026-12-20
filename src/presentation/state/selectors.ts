@@ -2,12 +2,11 @@ import { resolveName } from "../../domain/symbol-name";
 import { resolveDividendState, resolveSymbolState, type DividendState, type SymbolState } from "./view-models";
 import {
   cancelOnReclaim,
-  dividendList,
   failures,
-  favorites,
   names,
   pending,
   periods,
+  pool,
   quarterly,
   quarterlyFailures,
   quarterlyPending,
@@ -15,14 +14,13 @@ import {
   summaries,
 } from "./store";
 
-/** 名字按可信度取：接口 > 收藏 > 缓存 > 季 K 清单，最后才退回代码。 */
+/** 名字按可信度取：接口 > 池子 > 缓存，最后才退回代码。 */
 export function nameOf(code: string): string {
   return resolveName({
     code,
     known: names()[code],
-    favoriteName: favorites().find((item) => item.code === code)?.name,
+    poolName: pool().find((item) => item.code === code)?.name,
     cachedName: summaries()[code]?.name,
-    dividendName: dividendList().find((item) => item.code === code)?.name,
   });
 }
 
@@ -53,7 +51,7 @@ export function symbolView(code: string): SymbolState {
   });
 }
 
-/** 季 K 清单里的一行。 */
+/** 季 K 买点的一行。 */
 export function dividendView(code: string): DividendState {
   const error = quarterlyFailures()[code] ?? "";
   return resolveDividendState({

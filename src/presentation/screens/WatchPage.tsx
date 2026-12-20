@@ -1,15 +1,16 @@
 import { computed, signal, Text, View } from "nsh";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Segmented, SegmentedItem, SegmentedList } from "@/components/ui/segmented";
 import { ChevronRight, Heart, Plus, Icon } from "@/lib/ui/icons";
 import { colors, focusRing } from "@/lib/ui/theme";
-import { favorites } from "../state/store";
+import { editMode, pool, selected, toggleSelected } from "../state/store";
 import { symbolView } from "../state/selectors";
 import { fmtPercent, fmtPrice } from "../format";
 import { ARMED, CONFIRMED, QUIET, marketColor } from "../palette";
 import { breachDepth, fallToTrigger, nearestBelow } from "../../domain/distance";
 import { StateChip } from "../ui/DistanceGauge";
+import { Checkbox } from "../ui/Checkbox";
 
 /** 一行的状态：先看有没有待确认，再看已确认，最后才是均线上方。 */
 type Phase = "armed" | "confirmed" | "above";
@@ -122,14 +123,21 @@ function stateLabel(row: Row): string {
   return row.stateText;
 }
 
-function CompactRow(props: { row: () => Row; first: () => boolean; onOpen: (code: string) => void }) {
+function CompactRow(props: {
+  row: () => Row;
+  first: () => boolean;
+  editing: () => boolean;
+  picked: () => boolean;
+  onPress: (code: string) => void;
+}) {
   const row = () => props.row();
   const loading = () => row().loading;
   return (
     <View
       role="button"
+      accessibilityState={props.editing() ? { checked: props.picked() } : undefined}
       accessibilityLabel={`${row().name} ${row().code}，${stateLabel(row())}，${row().gapText}`}
-      onPress={() => props.onOpen(row().code)}
+      onPress={() => props.onPress(row().code)}
       activeStyle={{ backgroundColor: colors.muted }}
       focusVisibleStyle={focusRing()}
       style={{
@@ -204,16 +212,21 @@ function CompactRow(props: { row: () => Row; first: () => boolean; onOpen: (code
           {loading() ? "—" : row().gapText}
         </Text>
       </View>
-      <Icon icon={ChevronRight} size={16} tint={colors.faint} />
+      <If
+        when={props.editing()}
+        else={<Icon icon={ChevronRight} size={16} tint={colors.faint} />}
+      >
+        <Checkbox checked={props.picked} />
+      </If>
     </View>
   );
 }
 
-/** 自选：一屏装下十几只，顶部按四种状态直接切换，组内按「离触发多近」排。 */
+/** 自选：一屏装下池子里的票，顶部按四种状态直接切换，组内按「离触发多近」排。 */
 export function WatchPage(props: { compact: () => boolean; onOpen: (code: string) => void; onAdd: () => void }) {
   const filter = signal<Filter>("all");
 
-  const all = computed<Row[]>(() => favorites().map((favorite) => buildRow(favorite.code)));
+  const all = computed<Row[]>(() => pool().map((entry) => buildRow(entry.code)));
 
   const rows = computed<Row[]>(() => {
     const list = filter() === "all" ? all() : all().filter((row) => row.phase === filter());
@@ -223,21 +236,25 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
     });
   });
 
+  function pressRow(code: string) {
+    if (editMode()) toggleSelected(code);
+    else props.onOpen(code);
+  }
+
   return (
     <View class="gap-3" style={{ width: "100%", minWidth: 0 }}>
       <If
-        when={favorites().length > 0}
+        when={pool().length > 0}
         else={
           <Empty class="py-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <Icon icon={Heart} size={24} tint={colors.mutedForeground} />
               </EmptyMedia>
-              <EmptyTitle>还没有自选</EmptyTitle>
-              <EmptyDescription>把常看的股票代码粘进来，这里会按状态分好、按「离触发多近」排好。</EmptyDescription>
+              <EmptyTitle>池子是空的</EmptyTitle>
             </EmptyHeader>
             <Button icon={Plus} onPress={props.onAdd}>
-              导入自选
+              添加代码
             </Button>
           </Empty>
         }
@@ -289,6 +306,7 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
                   <Text class="text-xs text-muted-foreground" style={{ width: 62, textAlign: "right" }}>
                     距触发
                   </Text>
+                  <View style={{ width: 22 }} />
                 </View>
                 <Each of={rows()} key={(row: Row) => row.code}>
                   {(row) => (
@@ -300,10 +318,11 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
                         paddingTop: 6,
                         paddingBottom: 6,
                       }}
-                      onPress={() => props.onOpen(row().code)}
+                      onPress={() => pressRow(row().code)}
                       activeStyle={{ backgroundColor: colors.muted }}
                       focusVisibleStyle={focusRing()}
                       role="button"
+                      accessibilityState={editMode() ? { checked: selected()[row().code] === true } : undefined}
                       accessibilityLabel={`${row().name} ${row().code}`}
                     >
                       <View
@@ -347,6 +366,14 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
                       >
                         {row().loading ? "—" : row().gapText}
                       </Text>
+                      <View style={{ width: 22, alignItems: "center", justifyContent: "center" }}>
+                        <If
+                          when={editMode()}
+                          else={<Icon icon={ChevronRight} size={14} tint={colors.faint} />}
+                        >
+                          <Checkbox checked={() => selected()[row().code] === true} />
+                        </If>
+                      </View>
                     </View>
                   )}
                 </Each>
@@ -367,7 +394,9 @@ export function WatchPage(props: { compact: () => boolean; onOpen: (code: string
                   <CompactRow
                     row={row}
                     first={() => index() === 0}
-                    onOpen={props.onOpen}
+                    editing={editMode}
+                    picked={() => selected()[row().code] === true}
+                    onPress={pressRow}
                   />
                 )}
               </Each>

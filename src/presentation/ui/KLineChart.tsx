@@ -199,23 +199,41 @@ export function KLineChart(props: {
         cx.font = "10px system-ui";
         cx.fillText(fmtPrice(last.close), PAD_LEFT + plotWidth + 5, y(last.close));
 
-        // the day under the pointer, or under the finger
+        // 读数位置：没按的时候停在最后一根日线，按着拖的时候跟着手指走。
+        // 竖虚线 + 轴上圆手柄就是「这里能拖」的提示，屏幕上不再写说明句。
         const selected = props.cursor();
-        if (selected !== null && selected >= 0 && selected < n) {
-          const cursorX = x(selected);
-          cx.strokeStyle = "#b9c0c8";
-          cx.lineWidth = 1;
-          cx.setLineDash([2, 3]);
-          cx.beginPath();
-          cx.moveTo(cursorX, PAD_TOP);
-          cx.lineTo(cursorX, PAD_TOP + plotHeight);
-          cx.stroke();
-          cx.setLineDash([]);
-          cx.fillStyle = "#1f2328";
-          cx.beginPath();
-          cx.arc(cursorX, y(bars[selected].close), 2.6, 0, Math.PI * 2);
-          cx.fill();
-        }
+        const pointer = selected !== null && selected >= 0 && selected < n ? selected : n - 1;
+        const cursorX = x(pointer);
+        cx.save();
+        cx.strokeStyle = "#14161a";
+        cx.globalAlpha = 0.45;
+        cx.lineWidth = 1;
+        cx.setLineDash([3, 3]);
+        cx.beginPath();
+        cx.moveTo(cursorX, PAD_TOP);
+        cx.lineTo(cursorX, PAD_TOP + plotHeight);
+        cx.stroke();
+        cx.restore();
+        const handleY = PAD_TOP + plotHeight + 9;
+        cx.beginPath();
+        cx.arc(cursorX, handleY, 9.5, 0, Math.PI * 2);
+        cx.fillStyle = colors.card;
+        cx.fill();
+        cx.beginPath();
+        cx.arc(cursorX, handleY, 7.5, 0, Math.PI * 2);
+        cx.fillStyle = "#14161a";
+        cx.fill();
+        cx.save();
+        cx.strokeStyle = "#ffffff";
+        cx.lineWidth = 1.5;
+        cx.lineCap = "round";
+        cx.lineJoin = "round";
+        cx.beginPath();
+        cx.moveTo(cursorX - 3, handleY);
+        cx.lineTo(cursorX, handleY - 3);
+        cx.lineTo(cursorX + 3, handleY);
+        cx.stroke();
+        cx.restore();
       }}
     />
   );

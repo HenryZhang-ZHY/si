@@ -17,7 +17,7 @@ import { fmtDay, fmtPercent, fmtPrice, fmtYi } from "../format";
 import { ARMED, ARMED_BG, CONFIRMED, DOWN, QUIET, UP, maColor, marketColor } from "../palette";
 import {
   cancelOnReclaim,
-  isFavorite,
+  isInPool,
   loadSymbol,
   periods,
   setCancelOnReclaim,
@@ -268,7 +268,8 @@ export function SymbolPage(props: { code: () => string; compact: () => boolean }
     setPeriods(periods().filter((period) => period !== value));
   }
 
-  const favorite = () => isFavorite(props.code());
+  // 「收藏」文案保留，作用对象是股票池：在池子里就是已收藏。
+  const favorite = () => isInPool(props.code());
 
   return (
     <View style={{ gap: 16, width: "100%", minWidth: 0 }}>
@@ -429,7 +430,6 @@ export function SymbolPage(props: { code: () => string; compact: () => boolean }
             <Text class="text-xs text-muted-foreground">确认</Text>
           </View>
           <View class="flex-1" />
-          <Text class="text-xs text-muted-foreground">按住拖动读数</Text>
         </View>
       </View>
 
@@ -504,6 +504,9 @@ export function SymbolPage(props: { code: () => string; compact: () => boolean }
               {cancelOnReclaim()
                 ? "3. 收盘回到 MA 上方：预警作废，等下一次跌破 MA。"
                 : "3. 收盘回到 MA 上方：不取消，预警一直挂着，直到收盘跌破低点。"}
+            </Text>
+            <Text class="text-xs text-muted-foreground">
+              4. 季 K 的 MA10 = 最近 10 个季度收盘价的均值（约 2 年半）；偏离 =（最新价 − 季 MA10）/ 季 MA10，负数在买点区。
             </Text>
             <View
               role="switch"

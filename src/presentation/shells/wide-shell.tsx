@@ -14,9 +14,17 @@ import {
 } from "@/components/ui/sidebar";
 import { ChevronLeft, Heart, Leaf, Plus, RefreshCw, Icon, type IconNode } from "@/lib/ui/icons";
 import { colors } from "@/lib/ui/theme";
-import { favorites, homeTab, refreshWatchlist, setHomeTab } from "../state/store";
+import {
+  editMode,
+  homeTab,
+  pool,
+  refreshWatchlist,
+  setHomeTab,
+  toggleEditMode,
+} from "../state/store";
 import { titleOf, type Route } from "../state/route";
 import { SymbolPage } from "../screens/SymbolPage";
+import { EditBar } from "../ui/EditBar";
 import { HomeSwitch } from "./home-switch";
 
 function SidebarLabel(props: { icon: IconNode; text: string }) {
@@ -45,7 +53,7 @@ export function WideShell(props: {
   };
 
   async function refreshWatch() {
-    if (refreshing()) return;
+    if (editMode() || refreshing()) return;
     refreshing.set(true);
     try {
       await refreshWatchlist();
@@ -60,7 +68,7 @@ export function WideShell(props: {
         <SidebarHeader>
           <View class="flex-row items-center gap-2" style={{ paddingLeft: 8, paddingTop: 4, paddingBottom: 4 }}>
             <Text class="text-base font-semibold text-foreground">si</Text>
-            <Text class="text-xs text-muted-foreground">{`${favorites().length} 只自选`}</Text>
+            <Text class="text-xs text-muted-foreground">{`${pool().length} 只`}</Text>
           </View>
           <SidebarMenu>
             <SidebarMenuItem>
@@ -88,20 +96,16 @@ export function WideShell(props: {
           </SidebarMenu>
         </SidebarHeader>
 
-        <SidebarContent>
-          <View style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8 }}>
-            <Text class="text-xs text-muted-foreground">
-              点一行打开这只票；列表按「离触发多近」排好。
-            </Text>
-          </View>
-        </SidebarContent>
+        <SidebarContent />
 
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton onPress={props.onAdd}>
-                <SidebarLabel icon={Plus} text="添加代码" />
-              </SidebarMenuButton>
+              <If when={!editMode()}>
+                <SidebarMenuButton onPress={props.onAdd}>
+                  <SidebarLabel icon={Plus} text="添加代码" />
+                </SidebarMenuButton>
+              </If>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>
@@ -130,15 +134,25 @@ export function WideShell(props: {
           </If>
           <If when={props.route().name === "home"}>
             <Text class="text-base font-semibold text-foreground">{titleOf(props.route())}</Text>
-          </If>
-          <If when={props.route().name === "home" && homeTab() === "watch"}>
             <View class="flex-1" />
-            <IconButton
-              icon={RefreshCw}
-              accessibilityLabel="刷新全部自选"
-              disabled={refreshing()}
-              onPress={() => void refreshWatch()}
-            />
+            <If when={pool().length > 0}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onPress={toggleEditMode}
+                accessibilityLabel={editMode() ? "完成编辑" : "编辑池子"}
+              >
+                {editMode() ? "完成" : "编辑"}
+              </Button>
+            </If>
+            <If when={!editMode() && homeTab() === "watch" && pool().length > 0}>
+              <IconButton
+                icon={RefreshCw}
+                accessibilityLabel="刷新池子的日线"
+                disabled={refreshing()}
+                onPress={() => void refreshWatch()}
+              />
+            </If>
           </If>
         </View>
         <Scroll class="flex-1" keyboardDismissMode="on-drag">
@@ -155,6 +169,9 @@ export function WideShell(props: {
             <View style={{ flexGrow: 1 }} />
           </View>
         </Scroll>
+        <If when={editMode()}>
+          <EditBar compact={() => false} />
+        </If>
       </SidebarInset>
     </SidebarProvider>
   );
