@@ -1,8 +1,8 @@
 import { createAppUseCases, type AppUseCases } from "../application/use-cases";
 import {
+  createPoolRepository,
   createSettingsRepository,
   createSummaryRepository,
-  createWatchlistRepository,
 } from "../infrastructure/nsh-storage";
 import { createStockMarketGateway } from "../infrastructure/stock-market-gateway";
 
@@ -16,7 +16,7 @@ export function createAppContainer(): AppUseCases {
   return createAppUseCases({
     market: createStockMarketGateway(),
     summaries: createSummaryRepository(),
-    watchlists: createWatchlistRepository(),
+    pool: createPoolRepository(),
     settings: createSettingsRepository(),
   });
 }

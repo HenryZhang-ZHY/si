@@ -1,63 +1,57 @@
 import type { AnalysisSettings } from "../../domain/analysis-settings";
 import { extractSymbolCodes } from "../../domain/symbol-code";
-import type { WatchlistEntry } from "../../domain/watchlist";
-import { onlyNewCodes, runPool, type ImportProgress, type ImportReport } from "../import";
+import type { Pool, WatchlistEntry } from "../../domain/watchlist";
+import {
+  onlyNewCodes,
+  runPool,
+  type ImportFailure,
+  type ImportProgress,
+  type ImportReport,
+} from "../import";
 import { resolveName } from "../../domain/symbol-name";
 import type { SymbolUpdate, SymbolUseCases, QuarterlyUpdate } from "./symbols";
-import type { WatchlistUseCases } from "./watchlists";
+import type { PoolUseCases } from "./pool";
 
 const IMPORT_CONCURRENCY = 3;
 
-export interface FavoritesImportResult extends ImportReport {
-  favorites: WatchlistEntry[];
-  dividends: WatchlistEntry[];
+export interface PoolImportResult extends ImportReport {
+  pool: Pool;
   updates: SymbolUpdate[];
+  quarterUpdates: QuarterlyUpdate[];
+  /** 日线拿到了、月线没拿到的代码：留在池子里，季 K 屏显示在「未取到季线」。 */
+  quarterFailures: ImportFailure[];
 }
 
-export interface DividendsImportResult extends ImportReport {
-  favorites: WatchlistEntry[];
-  dividends: WatchlistEntry[];
-  updates: QuarterlyUpdate[];
-}
-
-/** 批量导入用例：解析代码、并发拉数据、失败的逐条返回，成功后写清单。 */
+/** 批量导入用例：解析代码、并发拉日线和月线、失败的逐条返回，全部跑完写一次池子。 */
 export interface ImportUseCases {
-  importFavorites(
+  importPool(
     text: string,
     settings: AnalysisSettings,
     onProgress?: (progress: ImportProgress) => void,
-  ): Promise<FavoritesImportResult>;
-  importDividends(
-    text: string,
-    onProgress?: (progress: ImportProgress) => void,
-  ): Promise<DividendsImportResult>;
+  ): Promise<PoolImportResult>;
 }
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function entryName(code: string, summaryName: string, lists: { favorites: WatchlistEntry[]; dividends: WatchlistEntry[] }): string {
-  return resolveName({
-    code,
-    known: summaryName !== "" ? summaryName : undefined,
-    favoriteName: lists.favorites.find((item) => item.code === code)?.name,
-    cachedName: summaryName !== "" ? summaryName : undefined,
-    dividendName: lists.dividends.find((item) => item.code === code)?.name,
-  });
-}
-
 export function createImportUseCases(deps: {
   symbols: SymbolUseCases;
-  watchlists: WatchlistUseCases;
+  pool: PoolUseCases;
 }): ImportUseCases {
   return {
-    async importFavorites(text, settings, onProgress) {
+    async importPool(text, settings, onProgress) {
       const codes = extractSymbolCodes(text);
-      const current = await deps.watchlists.read();
+      const current = await deps.pool.read();
+      const known = new Map(current.map((entry) => [entry.code, entry]));
+      const existing: WatchlistEntry[] = [];
+      for (const code of codes) {
+        const entry = known.get(code);
+        if (entry !== undefined) existing.push({ ...entry });
+      }
       const fresh = onlyNewCodes(
         codes,
-        current.favorites.map((item) => item.code),
+        current.map((item) => item.code),
       );
       let done = 0;
 
@@ -66,9 +60,17 @@ export function createImportUseCases(deps: {
         async (code) => {
           try {
             const update = await deps.symbols.refreshSymbol(code, settings);
-            return { code, update, reason: "" };
+            // 日线到手才算加入；月线失败不影响入池，季 K 屏会把它放在「未取到季线」。
+            let quarter: QuarterlyUpdate | null = null;
+            let quarterError = "";
+            try {
+              quarter = await deps.symbols.refreshQuarterly(code);
+            } catch (error) {
+              quarterError = messageOf(error);
+            }
+            return { code, update, quarter, quarterError, reason: "" };
           } catch (error) {
-            return { code, update: null, reason: messageOf(error) };
+            return { code, update: null, quarter: null, quarterError: "", reason: messageOf(error) };
           } finally {
             done += 1;
             onProgress?.({ done, total: fresh.length });
@@ -78,81 +80,37 @@ export function createImportUseCases(deps: {
       );
 
       const succeeded = results.filter(
-        (item): item is { code: string; update: SymbolUpdate; reason: string } => item.update !== null,
+        (item): item is typeof item & { update: SymbolUpdate } => item.update !== null,
       );
-      const added = succeeded.map((item) => item.code);
-      const failed = results
+      const entries: WatchlistEntry[] = succeeded.map(({ code, update }) => ({
+        code,
+        name: resolveName({
+          code,
+          known: update.summary.name !== "" ? update.summary.name : undefined,
+          cachedName: update.summary.name !== "" ? update.summary.name : undefined,
+          poolName: known.get(code)?.name,
+        }),
+      }));
+
+      const failed: ImportFailure[] = results
         .filter((item) => item.update === null)
         .map((item) => ({ code: item.code, reason: item.reason }));
+      const quarterFailures: ImportFailure[] = results
+        .filter((item) => item.update !== null && item.quarterError !== "")
+        .map((item) => ({ code: item.code, reason: item.quarterError }));
 
-      let watchlists = current;
-      if (succeeded.length > 0) {
-        const entries = succeeded.map(({ code, update }) => ({
-          code,
-          name: entryName(code, update.summary.name, current),
-        }));
-        watchlists = await deps.watchlists.addFavorites(entries);
-      }
+      const pool = entries.length > 0 ? await deps.pool.add(entries) : current;
 
       return {
-        added,
+        added: entries,
+        existing,
         failed,
-        skipped: codes.length - fresh.length,
-        favorites: watchlists.favorites,
-        dividends: watchlists.dividends,
+        pool,
         updates: succeeded.map((item) => item.update),
-      };
-    },
-
-    async importDividends(text, onProgress) {
-      const codes = extractSymbolCodes(text);
-      const current = await deps.watchlists.read();
-      const fresh = onlyNewCodes(
-        codes,
-        current.dividends.map((item) => item.code),
-      );
-      let done = 0;
-
-      const results = await runPool(
-        fresh,
-        async (code) => {
-          try {
-            const update = await deps.symbols.refreshQuarterly(code);
-            return { code, update, reason: "" };
-          } catch (error) {
-            return { code, update: null, reason: messageOf(error) };
-          } finally {
-            done += 1;
-            onProgress?.({ done, total: fresh.length });
-          }
-        },
-        IMPORT_CONCURRENCY,
-      );
-
-      const succeeded = results.filter(
-        (item): item is { code: string; update: QuarterlyUpdate; reason: string } => item.update !== null,
-      );
-      const added = succeeded.map((item) => item.code);
-      const failed = results
-        .filter((item) => item.update === null)
-        .map((item) => ({ code: item.code, reason: item.reason }));
-
-      let watchlists = current;
-      if (succeeded.length > 0) {
-        const entries = succeeded.map(({ code, update }) => ({
-          code,
-          name: entryName(code, update.summary.name, current),
-        }));
-        watchlists = await deps.watchlists.addDividends(entries);
-      }
-
-      return {
-        added,
-        failed,
-        skipped: codes.length - fresh.length,
-        favorites: watchlists.favorites,
-        dividends: watchlists.dividends,
-        updates: succeeded.map((item) => item.update),
+        quarterUpdates: results
+          .map((item) => item.quarter)
+          .filter((update): update is QuarterlyUpdate => update !== null),
+        quarterFailures,
       };
     },
   };

@@ -1,38 +1,31 @@
-import type { WatchlistEntry } from "../../domain/watchlist";
-import { trackedCodesOf } from "../../domain/watchlist";
 import type { Settings, SymbolSummary } from "../dto";
+import type { Pool } from "../../domain/watchlist";
 import type { SummaryRepository } from "../ports";
 import type { SettingsUseCases } from "./settings";
-import type { WatchlistUseCases } from "./watchlists";
+import type { PoolUseCases } from "./pool";
 
 export interface RestoredWorkspace {
-  favorites: WatchlistEntry[];
-  dividends: WatchlistEntry[];
+  pool: Pool;
   settings: Settings;
   summaries: Record<string, SymbolSummary>;
 }
 
-/** 启动用例：读设置、两张清单和它们的摘要缓存。 */
+/** 启动用例：读设置、股票池和池子里每只股票的摘要缓存。 */
 export interface WorkspaceUseCases {
   restore(): Promise<RestoredWorkspace>;
 }
 
 export function createWorkspaceUseCases(deps: {
   settings: SettingsUseCases;
-  watchlists: WatchlistUseCases;
+  pool: PoolUseCases;
   summaries: SummaryRepository;
 }): WorkspaceUseCases {
   return {
     async restore() {
-      const [settings, lists] = await Promise.all([deps.settings.read(), deps.watchlists.read()]);
-      const codes = trackedCodesOf(lists.favorites, lists.dividends);
+      const [settings, pool] = await Promise.all([deps.settings.read(), deps.pool.read()]);
+      const codes = pool.map((entry) => entry.code);
       const summaries = codes.length > 0 ? await deps.summaries.readMany(codes) : {};
-      return {
-        favorites: lists.favorites,
-        dividends: lists.dividends,
-        settings,
-        summaries,
-      };
+      return { pool, settings, summaries };
     },
   };
 }

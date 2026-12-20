@@ -5,6 +5,8 @@
  * 这类规则值得被测住。
  */
 
+import type { WatchlistEntry } from "../domain/watchlist";
+
 export interface ImportProgress {
   done: number;
   total: number;
@@ -15,12 +17,11 @@ export interface ImportFailure {
   reason: string;
 }
 
-/** 一个都没导进去的那种失败，也要能显示原因。 */
+/** 一次导入的结果：新加入的、粘贴里本来就在池子里的、没取到日线的。 */
 export interface ImportReport {
-  added: string[];
+  added: WatchlistEntry[];
+  existing: WatchlistEntry[];
   failed: ImportFailure[];
-  /** 已经在清单里、跳过的只数。 */
-  skipped: number;
 }
 
 /**
@@ -57,7 +58,7 @@ export async function runPool<T, R>(
   return results;
 }
 
-/** 粘贴进来的代码里，去掉清单里已经有的那些。 */
+/** 粘贴进来的代码里，去掉池子里已经有的那些。 */
 export function onlyNewCodes(codes: readonly string[], existing: readonly string[]): string[] {
   const known = new Set(existing);
   return codes.filter((code) => !known.has(code));

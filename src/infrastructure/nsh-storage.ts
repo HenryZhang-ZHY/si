@@ -1,11 +1,12 @@
 import { Storage } from "nsh";
 import type { Settings, SymbolSummary } from "../application/dto";
 import type {
+  PoolRepository,
   SettingsRepository,
   SummaryRepository,
-  WatchlistRepository,
 } from "../application/ports";
 import type { WatchlistEntry } from "../domain/watchlist";
+import { mergeLegacyLists } from "../domain/watchlist";
 import { DEFAULT_MA_PERIODS, normalisePeriods } from "../domain/ma-periods";
 
 /**
@@ -14,10 +15,12 @@ import { DEFAULT_MA_PERIODS, normalisePeriods } from "../domain/ma-periods";
  * 值只能是字符串，单应用上限 5 MB；一只股票的摘要约 15 KB，十几只很宽松。
  */
 
+const POOL_KEY = "ma.pool.v1";
+/** 0.7.0 的两张旧清单：升级时并进池子，然后删掉。 */
 const FAVORITES_KEY = "ma.favorites.v1";
+const DIVIDEND_KEY = "ma.dividend.v1";
 const PERIODS_KEY = "ma.periods.v1";
 const CANCEL_KEY = "ma.cancelReclaim.v1";
-const DIVIDEND_KEY = "ma.dividend.v1";
 const TAB_KEY = "ma.homeTab.v1";
 const SUMMARY_PREFIX = "ma.cache.v2.";
 const SUMMARY_VERSION = 2;
@@ -32,11 +35,22 @@ async function readJson(key: string): Promise<unknown> {
   }
 }
 
-async function writeJson(key: string, value: unknown): Promise<void> {
+async function writeJson(key: string, value: unknown): Promise<boolean> {
   try {
     await Storage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // 配额满或存储被拒：页面继续用内存里的数据
+    return false;
+  }
+}
+
+/** 删掉一个旧键；本来就没有就不动它。 */
+async function dropKey(key: string): Promise<void> {
+  try {
+    if ((await Storage.getItem(key)) !== null) await Storage.removeItem(key);
+  } catch {
+    // 删不掉就留着，下次读到池子仍以池子为准
   }
 }
 
@@ -98,20 +112,37 @@ export function createSummaryRepository(): SummaryRepository {
   };
 }
 
-/** 自选 / 季 K 两张清单。 */
-export function createWatchlistRepository(): WatchlistRepository {
+/**
+ * 股票池。
+ *
+ * 读到 `ma.pool.v1` 就用它；没有就合并 0.7.0 的两张旧清单（自选在前，按代码去重，
+ * 名字保留），写进池子后再删旧键。写池子失败时旧键留着，下次再迁。
+ */
+export function createPoolRepository(): PoolRepository {
+  async function load(): Promise<WatchlistEntry[]> {
+    const stored = await readJson(POOL_KEY);
+    if (Array.isArray(stored)) {
+      const pool = toEntryList(stored);
+      await dropKey(FAVORITES_KEY);
+      await dropKey(DIVIDEND_KEY);
+      return pool;
+    }
+    const favorites = toEntryList(await readJson(FAVORITES_KEY));
+    const dividends = toEntryList(await readJson(DIVIDEND_KEY));
+    const pool = mergeLegacyLists(favorites, dividends);
+    if (await writeJson(POOL_KEY, pool)) {
+      await dropKey(FAVORITES_KEY);
+      await dropKey(DIVIDEND_KEY);
+    }
+    return pool;
+  }
+
   return {
-    async readFavorites() {
-      return toEntryList(await readJson(FAVORITES_KEY));
+    read() {
+      return load();
     },
-    async readDividends() {
-      return toEntryList(await readJson(DIVIDEND_KEY));
-    },
-    async writeFavorites(list) {
-      await writeJson(FAVORITES_KEY, list);
-    },
-    async writeDividends(list) {
-      await writeJson(DIVIDEND_KEY, list);
+    async write(list) {
+      await writeJson(POOL_KEY, list);
     },
   };
 }

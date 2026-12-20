@@ -1,16 +1,16 @@
 import type { AnalysisSettings } from "../../domain/analysis-settings";
-import type { Watchlists } from "../../domain/watchlist";
+import type { Pool } from "../../domain/watchlist";
 import type { MarketSnapshot, QuarterlySnapshot, SymbolSummary } from "../dto";
 import type { MarketGateway, SummaryRepository } from "../ports";
 import { mergeQuarter, summarise } from "../summarise";
-import type { WatchlistUseCases } from "./watchlists";
+import type { PoolUseCases } from "./pool";
 
 export interface SymbolUpdate {
   code: string;
   snapshot: MarketSnapshot;
   summary: SymbolSummary;
-  /** 名字同步改到清单里时带回来；没改动就是 null。 */
-  watchlists: Watchlists | null;
+  /** 名字同步改到池子里时带回来；没改动就是 null。 */
+  pool: Pool | null;
 }
 
 export interface QuarterlyUpdate {
@@ -19,7 +19,7 @@ export interface QuarterlyUpdate {
   summary: SymbolSummary;
 }
 
-/** 个股行情用例：拉日线/月线、算摘要、落盘，并把名字同步回清单。 */
+/** 个股行情用例：拉日线/月线、算摘要、落盘，并把名字同步回池子。 */
 export interface SymbolUseCases {
   refreshSymbol(code: string, settings: AnalysisSettings): Promise<SymbolUpdate>;
   refreshQuarterly(code: string): Promise<QuarterlyUpdate>;
@@ -51,7 +51,7 @@ function createCodeLocks() {
 export function createSymbolUseCases(deps: {
   market: MarketGateway;
   summaries: SummaryRepository;
-  watchlists: WatchlistUseCases;
+  pool: PoolUseCases;
 }): SymbolUseCases {
   const runForCode = createCodeLocks();
 
@@ -66,9 +66,8 @@ export function createSymbolUseCases(deps: {
         const snapshot = await deps.market.fetchDaily(code);
         const summary = summarise(snapshot, settings, await previousSummary(code));
         await deps.summaries.write(summary);
-        const watchlists =
-          summary.name === "" ? null : await deps.watchlists.renameSymbol(code, summary.name);
-        return { code, snapshot, summary, watchlists };
+        const pool = summary.name === "" ? null : await deps.pool.renameSymbol(code, summary.name);
+        return { code, snapshot, summary, pool };
       });
     },
 
