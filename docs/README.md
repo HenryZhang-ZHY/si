@@ -10,12 +10,12 @@
 ## 我想弄懂规则
 
 - [规则与算法](rules.md) —— 均线背离三状态机、季 K MA10、距离与排序
-- [数据与存储](data.md) —— 数据从哪来、什么时候刷新、缓存长什么样、存在哪
+- [数据与存储](data.md) —— 数据从哪来、什么时候刷新、缓存的行为约定、存在哪
 
 ## 我要参与开发
 
-1. [架构说明](architecture.md) —— DDD + Clean Architecture 的分层、依赖方向和用例
-2. [开发指南](development.md) —— 命令、测试、分层守卫、组件主题、图标和工具
+1. [架构说明](architecture.md) —— 分层约定、依赖方向检查（`tools/check-layers.mjs`）、新增功能的落点
+2. [开发指南](development.md) —— 命令、测试与分层守卫、主题与组件、mock 工具、图标生成
 3. [发布流程](release.md) —— 版本号、tag、Android 签名密钥、更新兼容
 
 ## 我想看设计

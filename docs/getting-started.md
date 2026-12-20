@@ -1,5 +1,7 @@
 # 安装与运行
 
+三个入口：Android 安装包、Web 版、从源码运行。装好后第一次怎么用见文末。
+
 ## 直接装 Android 版
 
 1. 打开 [Releases](https://github.com/HenryZhang-ZHY/si/releases/latest)，下载最新的 `si-<version>-arm64.apk`。

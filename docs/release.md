@@ -1,5 +1,7 @@
 # 发布流程与 Android 签名
 
+发版分三件事：版本号、GitHub Actions 发布产物、Android 签名与更新兼容。
+
 ## 版本号规则
 
 - 版本号在 `nsh.json` 的 `version` 和 `package.json` 的 `version`（及 `package-lock.json`）保持一致。
@@ -40,7 +42,7 @@ gh release view v0.6.0 --json assets,url
 gh run view <release-run-id> --log | grep -A3 "SHA-256"
 ```
 
-Release 说明直接来自 tag 的正文（`git tag -a ... -m "标题" -m "正文"`），workflow 会同时写入 GitHub Release 和 `latest.json` 的 `notes`。**正文必须简短**（会显示在手机应用内更新弹窗里，规则见 [AGENTS.md](../AGENTS.md)：最多 3 条短句、总长 ≤ 80 个汉字，不写标题/表格/安装说明）。需要纠正时可以再手动更新（同时更新 `latest.json` 资产里的 `notes`）：
+Release 说明直接来自 tag 的正文（`git tag -a ... -m "标题" -m "正文"`），workflow 会同时写入 GitHub Release 和 `latest.json` 的 `notes`。**正文必须简短**（会显示在手机应用内更新弹窗里，完整规则见 [AGENTS.md](../AGENTS.md)：最多 3 条短句，每条不超过 24 字，总长不超过 80 字，不写标题、表格或安装说明）。需要纠正时可以再手动更新（同时更新 `latest.json` 资产里的 `notes`）：
 
 ```bash
 gh release edit v0.6.0 --title "v0.6.0" --notes-file release-notes.md
@@ -75,6 +77,8 @@ gh release edit v0.6.0 --title "v0.6.0" --notes-file release-notes.md
 - 当前未启用 NSH OTA（TSX 签名包）。OTA 能免重装更新 TSX，但需要 root / release / update 三套密钥、证书轮换，并在代码里显式调用 `checkForPackage` / `downloadPackage`，与本项目「只用原生整包更新提示」的目标不同；需要时再单独设计。
 
 ## Android 签名（固定发布密钥）
+
+正式发布的 Android 包由 GitHub Actions 用同一把固定密钥签名；本地打包默认用机器上的 debug key。
 
 ### 为什么需要固定密钥
 

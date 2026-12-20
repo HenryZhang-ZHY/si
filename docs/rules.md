@@ -58,7 +58,7 @@ analysis.signals; // 0 条：第二次收盘也在 MA 下方，但没跌破 9.85
 
 核心思想：把季 K 的 MA10 当作优质红利股的买入参考线——收盘跌到它下面就是买点区间。
 
-- **季 MA10** = 最近 10 个季度收盘价的均值（约 2 年半）。
+- **季 MA10** = 最近 10 季收盘价的均值（约 2 年半）。
 - 季 K 由**月线**聚合（`toQuarterly`）：季度开盘取首月开盘、收盘取末月收盘、最高/最低取区间极值；当前季度是进行中的季度，收盘取最新月收盘。
 - **偏离** = `(最新价 − 季 MA10) / 季 MA10`。负数表示现价低于季 MA10，在买点区间；正数表示高于。
 - 列表按偏离从低到高排序：越靠前越接近/越低于买点。
@@ -100,11 +100,8 @@ analysis.signals; // 0 条：第二次收盘也在 MA 下方，但没跌破 9.85
 ## 名称与池子规则
 
 - `src/domain/symbol-name.ts`：名称可信度顺序为 **接口 > 池子 > 缓存 > 代码**；名字被写成代码的坏数据不能当名字用。
-- `src/domain/watchlist.ts`：股票池的追加、移除、批量删除（`withoutCodes`）、改名；`mergeLegacyLists` 把 0.7.0 的两张旧清单合成一份池子（自选在前、按代码去重、保留真名）。
-- 拿不到季线数据的行不算「在季线上方」：`resolveDividendState` 只在没有缓存季线时，pending / error 才返回空偏离；有缓存季线就继续显示上次的偏离，`failed` 照旧标记这次失败。
-- `src/domain/analysis-settings.ts`：分析设置值对象（均线周期 + 是否回到 MA 上方作废），界面偏好（上次标签页）不混进领域对象。
+- `src/domain/watchlist.ts`：池子只做有序追加、移除、改名；0.7.0 的两张旧清单在读取时合成一份池子（自选在前、按代码去重、保留真名）。
+- 拿不到季线数据的行不算「在季线上方」：只在没有缓存季线时，读取中或失败才返回空偏离；有缓存季线就继续显示上次的偏离，失败照旧标记这次失败。
+- 分析设置只含均线周期和是否回到 MA 上方作废；界面偏好（上次标签页）不混进领域对象。
 
-## 对应单测
-
-- `src/domain/divergence.test.ts`、`quarterly.test.ts`、`distance.test.ts`、`chart.test.ts`、`ma-periods.test.ts`、`symbol-code.test.ts`、`symbol-name.test.ts`、`watchlist.test.ts`
-- 用例测试见 [architecture.md](architecture.md)；运行 `nsh test .`。
+单测与规则文件同目录（`src/domain/*.test.ts`），运行 `nsh test .`。

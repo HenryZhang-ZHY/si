@@ -52,7 +52,7 @@ Native Shell（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/sto
 | 一个股票池两个视图、批量导入、池子管理、个股页、图表、均线设置 | [docs/usage.md](docs/usage.md) |
 | 背离状态机、季 MA10、距离与排序规则 | [docs/rules.md](docs/rules.md) |
 | 行情来源、刷新策略、缓存与本地存储 | [docs/data.md](docs/data.md) |
-| DDD + Clean Architecture 分层与依赖规则 | [docs/architecture.md](docs/architecture.md) |
+| 分层约定、依赖方向检查与新增功能的落点 | [docs/architecture.md](docs/architecture.md) |
 | 开发、测试、组件与主题、工具、图标生成 | [docs/development.md](docs/development.md) |
 | 版本号、tag、发布流程、Android 签名与更新兼容 | [docs/release.md](docs/release.md) |
 | 视觉语言、移动端交互、图标设计 | [docs/design.md](docs/design.md) |
@@ -61,7 +61,6 @@ Native Shell（TSX）写界面，[stock-sdk](https://github.com/chengzuopeng/sto
 
 - 行情来自腾讯 / 东方财富公开接口，有延迟，**仅作研究，不构成投资建议**。
 - 股票池和设置只存在本机（NSH Storage / 浏览器 localStorage），没有账号和后端。
-- 应用图标以 `assets/icon.svg` 为源稿，`icon.png` 由 `tools/make_icon.py` 生成。
 
 ## License
 
