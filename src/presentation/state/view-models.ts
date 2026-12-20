@@ -191,9 +191,10 @@ export function resolveDividendState(input: {
     };
   }
 
-  // 正在读或这次没取到季线：不留旧偏离，也不退回日线摘要里那份季线，
-  // 屏幕上放进「未取到季线」，只留名称和现价，不算进「在季线上方」。
-  const quarter = input.pending || input.error ? null : (cached?.quarter ?? null);
+  // 有缓存季线就先用它铺屏：刷新中、刷新失败都不清屏，failed 照旧反映这次的结果。
+  // 只有 cached?.quarter 为空时才是真的拿不到季线数据，进「未取到季线」，
+  // 只留名称和现价，不计入「在季线上方」。
+  const quarter = cached?.quarter ?? null;
   return {
     code: input.code,
     name: input.name,
@@ -203,6 +204,6 @@ export function resolveDividendState(input: {
     quarter: quarter?.lastQuarter ?? null,
     fromCache: cached !== undefined,
     failed: input.error,
-    loading: input.pending,
+    loading: quarter === null && input.pending,
   };
 }

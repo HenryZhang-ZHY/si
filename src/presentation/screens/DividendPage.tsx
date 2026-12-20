@@ -24,7 +24,7 @@ interface Row extends DividendState {
   /** 偏离的绝对值对应的半宽（0–50）。 */
   half: number;
   below: boolean;
-  /** 季线还没取到（读取中或失败）：不计入「在季线上方」。 */
+  /** 拿不到季线数据（无缓存且读取中或失败）：不计入「在季线上方」。 */
   missing: boolean;
   deviationText: string;
   priceText: string;

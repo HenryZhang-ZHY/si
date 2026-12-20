@@ -101,7 +101,7 @@ analysis.signals; // 0 条：第二次收盘也在 MA 下方，但没跌破 9.85
 
 - `src/domain/symbol-name.ts`：名称可信度顺序为 **接口 > 池子 > 缓存 > 代码**；名字被写成代码的坏数据不能当名字用。
 - `src/domain/watchlist.ts`：股票池的追加、移除、批量删除（`withoutCodes`）、改名；`mergeLegacyLists` 把 0.7.0 的两张旧清单合成一份池子（自选在前、按代码去重、保留真名）。
-- 加载或读取季线失败的行不算「在季线上方」：`resolveDividendState` 在 pending / error 时不返回偏离。
+- 拿不到季线数据的行不算「在季线上方」：`resolveDividendState` 只在没有缓存季线时，pending / error 才返回空偏离；有缓存季线就继续显示上次的偏离，`failed` 照旧标记这次失败。
 - `src/domain/analysis-settings.ts`：分析设置值对象（均线周期 + 是否回到 MA 上方作废），界面偏好（上次标签页）不混进领域对象。
 
 ## 对应单测
